@@ -4,8 +4,94 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 import requests
+import time
+from threading import Lock
+from urllib.parse import urlparse
 from decouple import config
 from functools import wraps
+
+
+class CircuitOpenError(Exception):
+    pass
+
+
+class SimpleCircuitBreaker:
+    def __init__(self, failure_threshold=3, recovery_timeout=20):
+        self.failure_threshold = failure_threshold
+        self.recovery_timeout = recovery_timeout
+        self.failure_count = 0
+        self.opened_until = 0
+        self._lock = Lock()
+
+    def call(self, func, *args, **kwargs):
+        now = time.time()
+        with self._lock:
+            if self.opened_until > now:
+                raise CircuitOpenError('Circuit is open for this upstream service')
+            if self.opened_until and self.opened_until <= now:
+                self.failure_count = 0
+                self.opened_until = 0
+
+        try:
+            response = func(*args, **kwargs)
+        except Exception:
+            with self._lock:
+                self.failure_count += 1
+                if self.failure_count >= self.failure_threshold:
+                    self.opened_until = time.time() + self.recovery_timeout
+            raise
+
+        with self._lock:
+            self.failure_count = 0
+            self.opened_until = 0
+        return response
+
+
+class CircuitBreakerRequests:
+    def __init__(self, base_client):
+        self._base_client = base_client
+        self.exceptions = base_client.exceptions
+        self._breakers = {}
+        self._breakers_lock = Lock()
+        self._default_breaker = SimpleCircuitBreaker()
+
+    def _service_key(self, url):
+        host = urlparse(url).hostname
+        return host or 'unknown-upstream'
+
+    def _breaker_for(self, url):
+        key = self._service_key(url)
+        with self._breakers_lock:
+            breaker = self._breakers.get(key)
+            if not breaker:
+                breaker = SimpleCircuitBreaker()
+                self._breakers[key] = breaker
+            return breaker
+
+    def request(self, method, url, **kwargs):
+        breaker = self._breaker_for(url)
+        return breaker.call(self._base_client.request, method, url, **kwargs)
+
+    def get(self, url, **kwargs):
+        return self.request('GET', url, **kwargs)
+
+    def post(self, url, **kwargs):
+        return self.request('POST', url, **kwargs)
+
+    def put(self, url, **kwargs):
+        return self.request('PUT', url, **kwargs)
+
+    def patch(self, url, **kwargs):
+        return self.request('PATCH', url, **kwargs)
+
+    def delete(self, url, **kwargs):
+        return self.request('DELETE', url, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._base_client, name)
+
+
+requests = CircuitBreakerRequests(requests)
 
 def admin_required(f):
     @wraps(f)

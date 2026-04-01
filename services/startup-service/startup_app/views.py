@@ -12,6 +12,23 @@ from .serializers import (StartupSerializer, StartupDetailSerializer,
 from .models import StartupOutboxEvent
 
 
+def _outbox_payload_with_saga_meta(request, payload):
+    if not isinstance(payload, dict):
+        return payload
+
+    enriched_payload = dict(payload)
+    saga_id = request.headers.get('X-Saga-Id') or request.META.get('HTTP_X_SAGA_ID')
+    correlation_id = request.headers.get('X-Correlation-Id') or request.META.get('HTTP_X_CORRELATION_ID')
+    idempotency_key = request.headers.get('Idempotency-Key') or request.META.get('HTTP_IDEMPOTENCY_KEY')
+    if saga_id:
+        enriched_payload['_saga_id'] = saga_id
+    if correlation_id:
+        enriched_payload['_correlation_id'] = correlation_id
+    if idempotency_key:
+        enriched_payload['_idempotency_key'] = idempotency_key
+    return enriched_payload
+
+
 @api_view(['GET'])
 def health_check(request):
     return Response({'status': 'healthy', 'service': 'startup-service'})
@@ -66,7 +83,7 @@ class StartupViewSet(viewsets.ModelViewSet):
             startup_data = StartupSerializer(startup).data
             StartupOutboxEvent.objects.create(
                 event_type='startup_created',
-                payload=startup_data
+                payload=_outbox_payload_with_saga_meta(self.request, startup_data)
             )
             print(f" [STARTUP-SERVICE] Startup #{startup.id} and its StartupOutboxEvent saved atomically.")
     
@@ -77,7 +94,7 @@ class StartupViewSet(viewsets.ModelViewSet):
             startup_data = StartupSerializer(startup).data
             StartupOutboxEvent.objects.create(
                 event_type='startup_updated',
-                payload=startup_data
+                payload=_outbox_payload_with_saga_meta(self.request, startup_data)
             )
             print(f" [STARTUP-SERVICE] Startup #{startup.id} update and its StartupOutboxEvent saved atomically.")
     
@@ -87,7 +104,7 @@ class StartupViewSet(viewsets.ModelViewSet):
             startup_id = instance.id
             StartupOutboxEvent.objects.create(
                 event_type='startup_deleted',
-                payload={'id': startup_id}
+                payload=_outbox_payload_with_saga_meta(self.request, {'id': startup_id})
             )
             instance.delete()
             print(f" [STARTUP-SERVICE] Startup #{startup_id} deletion and its StartupOutboxEvent saved atomically.")
@@ -148,7 +165,7 @@ class StartupViewSet(viewsets.ModelViewSet):
             startup.save()
             StartupOutboxEvent.objects.create(
                 event_type='startup_approved',
-                payload=StartupSerializer(startup).data
+                payload=_outbox_payload_with_saga_meta(request, StartupSerializer(startup).data)
             )
         return Response({'success': True, 'status': 'APPROVED'})
 
@@ -161,7 +178,7 @@ class StartupViewSet(viewsets.ModelViewSet):
             startup.save()
             StartupOutboxEvent.objects.create(
                 event_type='startup_rejected',
-                payload={'id': startup.id, 'status': 'REJECTED'}
+                payload=_outbox_payload_with_saga_meta(request, {'id': startup.id, 'status': 'REJECTED'})
             )
         return Response({'success': True, 'status': 'REJECTED'})
 

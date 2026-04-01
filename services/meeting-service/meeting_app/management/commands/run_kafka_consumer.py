@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from django.core.management.base import BaseCommand
 from django.conf import settings
 from confluent_kafka import Consumer, KafkaError
@@ -8,8 +9,44 @@ from django.db import transaction
 
 logger = logging.getLogger(__name__)
 
+
+class CircuitOpenError(Exception):
+    pass
+
+
+class SimpleCircuitBreaker:
+    def __init__(self, failure_threshold=3, recovery_timeout=20):
+        self.failure_threshold = failure_threshold
+        self.recovery_timeout = recovery_timeout
+        self.failure_count = 0
+        self.opened_until = 0
+
+    def call(self, func, *args, **kwargs):
+        now = time.time()
+        if self.opened_until > now:
+            raise CircuitOpenError('Scheduling service circuit is open')
+        if self.opened_until and self.opened_until <= now:
+            self.failure_count = 0
+            self.opened_until = 0
+
+        try:
+            response = func(*args, **kwargs)
+        except Exception:
+            self.failure_count += 1
+            if self.failure_count >= self.failure_threshold:
+                self.opened_until = time.time() + self.recovery_timeout
+            raise
+
+        self.failure_count = 0
+        self.opened_until = 0
+        return response
+
 class Command(BaseCommand):
     help = 'Runs Kafka consumer for Meeting Service to auto-create meetings'
+
+    def __init__(self):
+        super().__init__()
+        self.scheduling_breaker = SimpleCircuitBreaker()
 
     def handle(self, *args, **options):
         bootstrap_servers = getattr(settings, 'KAFKA_BOOTSTRAP_SERVERS', 'localhost:9092')
@@ -69,7 +106,11 @@ class Command(BaseCommand):
         end_time = None
         
         try:
-            res = requests.get(f"{scheduling_url}/pitch-slots/{pitch_slot_id}/", timeout=5)
+            res = self.scheduling_breaker.call(
+                requests.get,
+                f"{scheduling_url}/pitch-slots/{pitch_slot_id}/",
+                timeout=5,
+            )
             if res.status_code == 200:
                 slot_data = res.json()
                 start_time = slot_data.get('start_time')
@@ -103,7 +144,10 @@ class Command(BaseCommand):
                     payload={
                         'meeting_id': meeting.id,
                         'booking_id': booking_id,
-                        'meeting_url': meeting_url
+                        'meeting_url': meeting_url,
+                        '_saga_id': booking_data.get('_saga_id'),
+                        '_correlation_id': booking_data.get('_correlation_id'),
+                        '_idempotency_key': booking_data.get('_idempotency_key'),
                     }
                 )
             self.stdout.write(self.style.SUCCESS(f" ✅ Meeting cho Booking #{booking_id} đã được tạo tự động: {meeting_url}"))
@@ -115,7 +159,10 @@ class Command(BaseCommand):
                     payload={
                         'booking_id': booking_id,
                         'pitch_slot_id': pitch_slot_id,
-                        'reason': str(e)
+                        'reason': str(e),
+                        '_saga_id': booking_data.get('_saga_id'),
+                        '_correlation_id': booking_data.get('_correlation_id'),
+                        '_idempotency_key': booking_data.get('_idempotency_key'),
                     }
                 )
             self.stdout.write(self.style.ERROR(f" ❌ [SAGA] Tạo Meeting thất bại cho Booking #{booking_id}. Đang báo lỗi..."))

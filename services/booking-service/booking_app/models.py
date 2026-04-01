@@ -68,3 +68,16 @@ class BookingOutboxEvent(models.Model):
     class Meta:
         db_table = 'booking_outbox_events'
         ordering = ['created_at']
+
+
+class BookingIdempotencyRecord(models.Model):
+    key = models.CharField(max_length=255, unique=True)
+    endpoint = models.CharField(max_length=255)
+    request_hash = models.CharField(max_length=64)
+    response_status = models.IntegerField()
+    response_body = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'booking_idempotency_records'
+        ordering = ['-created_at']

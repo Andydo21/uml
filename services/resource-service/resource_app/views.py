@@ -2,7 +2,8 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
 from django.utils import timezone
-from .models import EventResource, ResourceReservation
+from django.db import transaction
+from .models import EventResource, ResourceReservation, ResourceOutboxEvent
 from .serializers import (
     EventResourceSerializer,
     ResourceReservationSerializer,
@@ -10,6 +11,23 @@ from .serializers import (
     ReleaseResourceSerializer,
     UpdateResourceStockSerializer
 )
+
+
+def _outbox_payload_with_saga_meta(request, payload):
+    if not isinstance(payload, dict):
+        return payload
+
+    enriched_payload = dict(payload)
+    saga_id = request.headers.get('X-Saga-Id') or request.META.get('HTTP_X_SAGA_ID')
+    correlation_id = request.headers.get('X-Correlation-Id') or request.META.get('HTTP_X_CORRELATION_ID')
+    idempotency_key = request.headers.get('Idempotency-Key') or request.META.get('HTTP_IDEMPOTENCY_KEY')
+    if saga_id:
+        enriched_payload['_saga_id'] = saga_id
+    if correlation_id:
+        enriched_payload['_correlation_id'] = correlation_id
+    if idempotency_key:
+        enriched_payload['_idempotency_key'] = idempotency_key
+    return enriched_payload
 
 
 @api_view(['GET'])
@@ -20,6 +38,31 @@ class EventResourceViewSet(viewsets.ModelViewSet):
     """Management of event resources (Demo booths, equipment)"""
     queryset = EventResource.objects.all()
     serializer_class = EventResourceSerializer
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            resource = serializer.save()
+            ResourceOutboxEvent.objects.create(
+                event_type='resource_created',
+                payload=_outbox_payload_with_saga_meta(self.request, EventResourceSerializer(resource).data),
+            )
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            resource = serializer.save()
+            ResourceOutboxEvent.objects.create(
+                event_type='resource_updated',
+                payload=_outbox_payload_with_saga_meta(self.request, EventResourceSerializer(resource).data),
+            )
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            resource_id = instance.id
+            instance.delete()
+            ResourceOutboxEvent.objects.create(
+                event_type='resource_deleted',
+                payload=_outbox_payload_with_saga_meta(self.request, {'id': resource_id}),
+            )
     
     def list(self, request):
         """Get all event resources"""
@@ -66,7 +109,12 @@ class EventResourceViewSet(viewsets.ModelViewSet):
         serializer = ReserveResourceSerializer(data=request.data)
         
         if serializer.is_valid():
-            reservation = serializer.save()
+            with transaction.atomic():
+                reservation = serializer.save()
+                ResourceOutboxEvent.objects.create(
+                    event_type='resource_reserved',
+                    payload=_outbox_payload_with_saga_meta(request, ResourceReservationSerializer(reservation).data),
+                )
             return Response({
                 'success': True,
                 'message': 'Resource reserved successfully',
@@ -107,15 +155,24 @@ class EventResourceViewSet(viewsets.ModelViewSet):
             }, status=status.HTTP_404_NOT_FOUND)
         
         released_count = 0
-        for reservation in reservations:
-            resource = reservation.resource
-            resource.available_quantity += reservation.quantity
-            resource.reserved_quantity -= reservation.quantity
-            resource.save()
-            
-            reservation.status = 'released'
-            reservation.save()
-            released_count += 1
+        with transaction.atomic():
+            for reservation in reservations:
+                resource = reservation.resource
+                resource.available_quantity += reservation.quantity
+                resource.reserved_quantity -= reservation.quantity
+                resource.save()
+                
+                reservation.status = 'released'
+                reservation.save()
+                released_count += 1
+
+            ResourceOutboxEvent.objects.create(
+                event_type='resource_released',
+                payload=_outbox_payload_with_saga_meta(
+                    request,
+                    {'released_count': released_count, 'booking_id': serializer.validated_data.get('booking_id')},
+                ),
+            )
         
         return Response({
             'success': True,
@@ -145,14 +202,23 @@ class EventResourceViewSet(viewsets.ModelViewSet):
             }, status=status.HTTP_404_NOT_FOUND)
         
         fulfilled_count = 0
-        for reservation in reservations:
-            resource = reservation.resource
-            resource.reserved_quantity -= reservation.quantity
-            resource.save()
-            
-            reservation.status = 'fulfilled'
-            reservation.save()
-            fulfilled_count += 1
+        with transaction.atomic():
+            for reservation in reservations:
+                resource = reservation.resource
+                resource.reserved_quantity -= reservation.quantity
+                resource.save()
+                
+                reservation.status = 'fulfilled'
+                reservation.save()
+                fulfilled_count += 1
+
+            ResourceOutboxEvent.objects.create(
+                event_type='resource_fulfilled',
+                payload=_outbox_payload_with_saga_meta(
+                    request,
+                    {'fulfilled_count': fulfilled_count, 'booking_id': booking_id},
+                ),
+            )
         
         return Response({
             'success': True,
@@ -173,19 +239,25 @@ class EventResourceViewSet(viewsets.ModelViewSet):
         operation = serializer.validated_data['operation']
         
         try:
-            resource = EventResource.objects.get(startup_id=startup_id)
-            if operation == 'add':
-                resource.available_quantity += quantity
-            elif operation == 'subtract':
-                if resource.available_quantity >= quantity:
-                    resource.available_quantity -= quantity
+            with transaction.atomic():
+                resource = EventResource.objects.get(startup_id=startup_id)
+                if operation == 'add':
+                    resource.available_quantity += quantity
+                elif operation == 'subtract':
+                    if resource.available_quantity >= quantity:
+                        resource.available_quantity -= quantity
+                    else:
+                        return Response({'error': 'Not enough stock'}, status=400)
                 else:
-                    return Response({'error': 'Not enough stock'}, status=400)
-            else:
-                resource.available_quantity = quantity
-            
-            resource.last_restocked = timezone.now()
-            resource.save()
+                    resource.available_quantity = quantity
+                
+                resource.last_restocked = timezone.now()
+                resource.save()
+
+                ResourceOutboxEvent.objects.create(
+                    event_type='resource_stock_updated',
+                    payload=_outbox_payload_with_saga_meta(request, EventResourceSerializer(resource).data),
+                )
             return Response({'success': True, 'data': EventResourceSerializer(resource).data})
         except EventResource.DoesNotExist:
             return Response({'error': 'Resource not found'}, status=404)

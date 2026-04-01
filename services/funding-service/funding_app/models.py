@@ -49,3 +49,16 @@ class FundingOutboxEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_type} - {self.id} (Processed: {self.processed})"
+
+
+class FundingIdempotencyRecord(models.Model):
+    key = models.CharField(max_length=255, unique=True)
+    endpoint = models.CharField(max_length=255)
+    request_hash = models.CharField(max_length=64)
+    response_status = models.IntegerField()
+    response_body = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'funding_idempotency_records'
+        ordering = ['-created_at']

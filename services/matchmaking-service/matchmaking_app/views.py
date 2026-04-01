@@ -12,6 +12,23 @@ from .serializers import (
 )
 
 
+def _outbox_payload_with_saga_meta(request, payload):
+    if not isinstance(payload, dict):
+        return payload
+
+    enriched_payload = dict(payload)
+    saga_id = request.headers.get('X-Saga-Id') or request.META.get('HTTP_X_SAGA_ID')
+    correlation_id = request.headers.get('X-Correlation-Id') or request.META.get('HTTP_X_CORRELATION_ID')
+    idempotency_key = request.headers.get('Idempotency-Key') or request.META.get('HTTP_IDEMPOTENCY_KEY')
+    if saga_id:
+        enriched_payload['_saga_id'] = saga_id
+    if correlation_id:
+        enriched_payload['_correlation_id'] = correlation_id
+    if idempotency_key:
+        enriched_payload['_idempotency_key'] = idempotency_key
+    return enriched_payload
+
+
 @api_view(['GET'])
 def health_check(request):
     return Response({'status': 'healthy', 'service': 'matchmaking-service'})
@@ -33,7 +50,7 @@ class RecommendationViewSet(viewsets.ViewSet):
                 # Emit event via Outbox
                 MatchmakingOutboxEvent.objects.create(
                     event_type='interaction_tracked',
-                    payload=UserInteractionSerializer(interaction).data
+                    payload=_outbox_payload_with_saga_meta(request, UserInteractionSerializer(interaction).data),
                 )
                 
             return Response({

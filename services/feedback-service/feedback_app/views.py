@@ -6,6 +6,23 @@ from .models import Feedback, InvestmentInterest, FeedbackOutboxEvent
 from .serializers import FeedbackSerializer, InvestmentInterestSerializer
 from django.db import transaction
 
+
+def _outbox_payload_with_saga_meta(request, payload):
+    if not isinstance(payload, dict):
+        return payload
+
+    enriched_payload = dict(payload)
+    saga_id = request.headers.get('X-Saga-Id') or request.META.get('HTTP_X_SAGA_ID')
+    correlation_id = request.headers.get('X-Correlation-Id') or request.META.get('HTTP_X_CORRELATION_ID')
+    idempotency_key = request.headers.get('Idempotency-Key') or request.META.get('HTTP_IDEMPOTENCY_KEY')
+    if saga_id:
+        enriched_payload['_saga_id'] = saga_id
+    if correlation_id:
+        enriched_payload['_correlation_id'] = correlation_id
+    if idempotency_key:
+        enriched_payload['_idempotency_key'] = idempotency_key
+    return enriched_payload
+
 class FeedbackViewSet(viewsets.ModelViewSet):
     """Investor evaluation reviews"""
     queryset = Feedback.objects.all()
@@ -29,7 +46,7 @@ class FeedbackViewSet(viewsets.ModelViewSet):
             feedback = serializer.save()
             FeedbackOutboxEvent.objects.create(
                 event_type='feedback_submitted',
-                payload=FeedbackSerializer(feedback).data
+                payload=_outbox_payload_with_saga_meta(self.request, FeedbackSerializer(feedback).data),
             )
 
 class InvestmentInterestViewSet(viewsets.ModelViewSet):
@@ -43,7 +60,7 @@ class InvestmentInterestViewSet(viewsets.ModelViewSet):
             interest = serializer.save()
             FeedbackOutboxEvent.objects.create(
                 event_type='investment_interest_tracked',
-                payload=InvestmentInterestSerializer(interest).data
+                payload=_outbox_payload_with_saga_meta(self.request, InvestmentInterestSerializer(interest).data),
             )
 
 @api_view(['GET'])

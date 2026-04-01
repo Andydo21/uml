@@ -150,16 +150,23 @@ class Command(BaseCommand):
             'notification_type': 'success'
         })
         
-        # Emit event to finalize registration Saga
-        # Assuming Notification Service has an Outbox or we produce directly
-        # For simplicity, we'll assume the Saga ends here or service uses a producer
-        from notification_app.models import NotificationOutboxEvent # Need to check if exists
-        try:
-            NotificationOutboxEvent.objects.create(
-                event_type='welcome_email_sent',
-                payload={'user_id': user_id, 'startup_id': startup_id}
-            )
-        except: pass # Fallback if model doesn't exist yet
+        # Emit event to finalize registration Saga via outbox with propagated metadata.
+        from notification_app.models import NotificationOutboxEvent
+        outbox_payload = {
+            'user_id': user_id,
+            'startup_id': startup_id,
+        }
+        if data.get('_saga_id'):
+            outbox_payload['_saga_id'] = data.get('_saga_id')
+        if data.get('_correlation_id'):
+            outbox_payload['_correlation_id'] = data.get('_correlation_id')
+        if data.get('_idempotency_key'):
+            outbox_payload['_idempotency_key'] = data.get('_idempotency_key')
+
+        NotificationOutboxEvent.objects.create(
+            event_type='welcome_email_sent',
+            payload=outbox_payload,
+        )
 
     def process_investment_linked(self, data):
         """Notify startup owner about investor interest"""
