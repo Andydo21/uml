@@ -75,7 +75,17 @@ Decompose the process from 1.1 into granular actions. Mark actions unsuitable fo
 
 | # | Action | Actor | Description | Suitable? |
 |---|--------|-------|-------------|-----------|
-|   |        |       |             | ✅ / ❌    |
+| 1 | Submit pitch booking request | Founder | Founder initiates booking for a pitch session | ✅ |
+| 2 | Create booking record | Booking Service | Initialize booking with INITIALIZED state | ✅ |
+| 3 | Publish pitch_booking_initiated event | Booking Service | Trigger downstream services via event | ✅ |
+| 4 | Query available slots | Scheduling Service | Check slot availability within requested time range | ✅ |
+| 5 | Reserve slot | Scheduling Service | Atomically reserve an available slot for the booking | ✅ |
+| 6 | Publish slot_confirmed event | Scheduling Service | Notify other services of confirmed slot | ✅ |
+| 7 | Auto-create meeting room | Meeting Service | Provision meeting/call infrastructure | ✅ |
+| 8 | Publish meeting_auto_created event | Meeting Service | Broadcast meeting details to subscribers | ✅ |
+| 9 | Update booking to CONFIRMED | Booking Service | Finalize booking record after all prerequisites met | ✅ |
+| 10 | Send real-time notifications | Notification Service | Push notifications to Founder and Investor | ✅ |
+| 11 | Approve/reject booking (admin review) | Administrator | Manual review and approval/rejection of booking | ❌ |
 
 > Actions marked ❌: manual-only, require human judgment, or cannot be encapsulated as a service.
 
@@ -85,7 +95,10 @@ Identify business entities and group reusable (agnostic) actions into Entity Ser
 
 | Entity | Service Candidate | Agnostic Actions |
 |--------|-------------------|------------------|
-|        |                   |                  |
+| Booking | Booking Service | CreateBooking, ReadBooking, UpdateBooking, ListBookings, ChangeBookingStatus |
+| Slot | Scheduling Service | QueryAvailableSlots, ReserveSlot, ReleaseSlot, CheckSlotAvailability |
+| Meeting | Meeting Service | CreateMeeting, GetMeetingDetails, EndMeeting, UpdateMeetingParticipants |
+| Notification | Notification Service | SendNotification, GetNotificationHistory, MarkNotificationAsRead |
 
 ### 2.4 Task Service Candidate
 
@@ -93,7 +106,10 @@ Group process-specific (non-agnostic) actions into a Task Service Candidate.
 
 | Non-agnostic Action | Task Service Candidate |
 |---------------------|------------------------|
-|                     |                        |
+| Orchestrate pitch booking saga (request → reserve → create meeting → confirm) | Booking Service (Task/Orchestrator) |
+| Manage booking state machine (INITIALIZED → SLOT_RESERVED → MEETING_CREATED → CONFIRMED) | Booking Service (Task/Orchestrator) |
+| Handle booking failure scenarios (slot unavailable, meeting creation failed) | Booking Service (Task/Orchestrator) |
+| Choreograph multi-service coordination via event publishing | Booking Service (Task/Orchestrator) |
 
 ### 2.5 Identify Resources
 
@@ -101,13 +117,31 @@ Map entities/processes to REST URI Resources.
 
 | Entity / Process | Resource URI |
 |------------------|--------------|
-|                  |              |
+| Booking | `/bookings`, `/bookings/{id}`, `/bookings/{id}/status` |
+| Booking Events | `/bookings/{id}/events` |
+| Slot | `/slots`, `/slots/{id}`, `/slots?date={date}&time_start={start}&time_end={end}` |
+| Slot Reservation | `/slots/{id}/reserve`, `/slots/{id}/release` |
+| Meeting | `/meetings`, `/meetings/{id}`, `/meetings/{id}/participants` |
+| Notification | `/notifications`, `/notifications/{id}`, `/notifications?recipient={user_id}` |
 
 ### 2.6 Associate Capabilities with Resources and Methods
 
 | Service Candidate | Capability | Resource | HTTP Method |
 |-------------------|------------|----------|-------------|
-|                   |            |          |             |
+| Booking Service | RequestPitchBooking | `/bookings` | POST |
+| Booking Service | GetBookingDetails | `/bookings/{id}` | GET |
+| Booking Service | ListBookings | `/bookings` | GET |
+| Booking Service | UpdateBookingStatus | `/bookings/{id}/status` | PATCH |
+| Booking Service | CancelBooking | `/bookings/{id}` | DELETE |
+| Scheduling Service | QueryAvailableSlots | `/slots` | GET |
+| Scheduling Service | ReserveSlot | `/slots/{id}/reserve` | POST |
+| Scheduling Service | ReleaseSlot | `/slots/{id}/release` | POST |
+| Meeting Service | CreateMeeting | `/meetings` | POST |
+| Meeting Service | GetMeetingDetails | `/meetings/{id}` | GET |
+| Meeting Service | UpdateMeetingParticipants | `/meetings/{id}/participants` | PATCH |
+| Notification Service | SendNotification | `/notifications` | POST |
+| Notification Service | GetNotificationHistory | `/notifications` | GET |
+| Notification Service | MarkAsRead | `/notifications/{id}` | PATCH |
 
 ### 2.7 Utility Service & Microservice Candidates
 
@@ -115,7 +149,11 @@ Based on Non-Functional Requirements (1.3) and Processing Requirements, identify
 
 | Candidate | Type (Utility / Microservice) | Justification |
 |-----------|-------------------------------|---------------|
-|           |                               |               |
+| Notification Service | Utility | Cross-cutting responsibility for real-time status updates across multiple entities. Requires high availability (99.9% SLA) and horizontal scalability per NFR (1.3). Uses WebSocket + Kafka for decoupled async delivery. |
+| API Gateway (APISIX) | Microservice | Entry point for all external client requests; handles authentication, rate limiting, request routing. Critical for security (1.3 requirement). |
+| Booking Service | Microservice | Orchestrates multi-step booking saga; manages state transitionsand compensation logic. High autonomy required for consistency. |
+| Scheduling Service | Microservice | Entity service managing domain logic for slot availability and reservation. Can scale independently based on slot query load. |
+| Meeting Service | Microservice | Auto-provision meeting infrastructure; can scale independently from booking volume. May integrate with external meeting/video platforms. |
 
 ### 2.8 Service Composition Candidates
 
@@ -123,18 +161,38 @@ Interaction diagram showing how Service Candidates collaborate to fulfill the bu
 
 ```mermaid
 sequenceDiagram
-    participant Client
-    participant TaskService
-    participant EntityServiceA
-    participant EntityServiceB
-    participant UtilityService
+    participant Founder as Founder (Web Client)
+    participant Gateway as API Gateway
+    participant BookingSvc as Booking Service
+    participant SchedulingSvc as Scheduling Service
+    participant MeetingSvc as Meeting Service
+    participant NotificationSvc as Notification Service
+    participant Kafka as Kafka (Event Bus)
 
-    Client->>TaskService: (fill in)
-    TaskService->>EntityServiceA: (fill in)
-    EntityServiceA-->>TaskService: (fill in)
-    TaskService->>EntityServiceB: (fill in)
-    EntityServiceB-->>TaskService: (fill in)
-    TaskService-->>Client: (fill in)
+    Founder->>Gateway: POST /bookings (request pitch slot)
+    Gateway->>BookingSvc: Forward booking request
+    BookingSvc->>BookingSvc: Create booking (INITIALIZED)
+    BookingSvc->>Kafka: Publish pitch_booking_initiated
+    BookingSvc-->>Gateway: 201 Created + booking_id
+    Gateway-->>Founder: Booking confirmed (ref)
+
+    Kafka->>SchedulingSvc: Consume pitch_booking_initiated
+    SchedulingSvc->>SchedulingSvc: Query available slots
+    SchedulingSvc->>SchedulingSvc: Reserve slot
+    SchedulingSvc->>Kafka: Publish slot_confirmed
+    
+    Kafka->>MeetingSvc: Consume slot_confirmed
+    MeetingSvc->>MeetingSvc: Create meeting room
+    MeetingSvc->>Kafka: Publish meeting_auto_created
+    
+    Kafka->>BookingSvc: Consume meeting_auto_created
+    BookingSvc->>BookingSvc: Update booking → CONFIRMED
+    BookingSvc->>Kafka: Publish booking_confirmed
+    
+    Kafka->>NotificationSvc: Consume booking_confirmed
+    NotificationSvc->>NotificationSvc: Prepare notifications
+    NotificationSvc->>Founder: WebSocket: Booking confirmed
+    NotificationSvc->>Kafka: Publish notifications_sent
 ```
 
 ---
