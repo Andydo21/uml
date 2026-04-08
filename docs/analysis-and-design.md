@@ -16,14 +16,24 @@
 
 Describe or diagram the high-level Business Process to be automated.
 
-- **Domain**: *(fill in)*
-- **Business Process**: *(fill in)*
-- **Actors**: *(fill in)*
-- **Scope**: *(fill in)*
+- **Domain**: Startup Ecosystem Management (Startup-Investor Pitching)
+- **Business Process**: End-to-end Pitch Booking and Session Coordination (request slot -> reserve slot -> create meeting -> notify participants)
+- **Actors**: Founder, Investor, Administrator, System Services (Booking, Scheduling, Meeting, Notification)
+- **Scope**: Includes startup profile readiness, pitch slot booking, slot confirmation, meeting room auto-creation, and real-time notifications; excludes payment processing, legal contract signing, and offline post-deal due diligence.
 
 **Process Diagram:**
 
-*(Insert BPMN, flowchart, or image into `docs/asset/` and reference here)*
+```mermaid
+flowchart TD
+    A[Founder submits pitch booking request] --> B[Booking Service creates booking INITIALIZED]
+    B --> C[Publish event pitch_booking_initiated]
+    C --> D[Scheduling Service reserves available slot]
+    D --> E[Publish event slot_confirmed]
+    E --> F[Meeting Service creates meeting room]
+    F --> G[Publish event meeting_auto_created]
+    G --> H[Booking Service updates booking to CONFIRMED]
+    H --> I[Notification Service sends real-time updates to Founder and Investor]
+```
 
 ### 1.2 Existing Automation Systems
 
@@ -31,7 +41,16 @@ List existing systems, databases, or legacy logic related to this process.
 
 | System Name | Type | Current Role | Interaction Method |
 |-------------|------|--------------|-------------------|
-|             |      |              |                   |
+| APISIX Gateway | API Gateway | Single entry point, routing requests to BFF/services | REST over HTTP |
+| Web BFF | Backend-for-Frontend | Aggregates user-facing APIs for booking flow | REST over HTTP |
+| Admin BFF | Backend-for-Frontend | Supports admin actions affecting startup/user state | REST over HTTP |
+| Booking Service | Task Service | Orchestrates booking lifecycle and saga state | REST + Kafka events |
+| Scheduling Service | Entity Service | Manages slot availability and reservations | REST + Kafka events |
+| Meeting Service | Entity Service | Auto-creates meeting sessions after slot confirmation | Kafka events + REST |
+| Notification Service | Utility Service | Delivers booking/meeting status updates in real time | Kafka events + WebSocket |
+| PostgreSQL | Database | Persistent storage for service-owned data | SQL over internal network |
+| Kafka | Message Broker | Event-driven choreography for booking saga | Topic-based pub/sub |
+| Redis | Cache/PubSub | Caching and lightweight real-time support | Redis protocol |
 
 > If none exist, state: *"None — the process is currently performed manually."*
 
@@ -41,10 +60,10 @@ Non-functional requirements serve as input for identifying Utility Service and M
 
 | Requirement    | Description |
 |----------------|-------------|
-| Performance    |             |
-| Security       |             |
-| Scalability    |             |
-| Availability   |             |
+| Performance    | Booking request APIs should target sub-200ms average response for synchronous calls under normal load; asynchronous status propagation should complete within a few seconds end-to-end. |
+| Security       | Enforce authenticated access for founder/investor/admin actions, role-based authorization, and protected internal service communication via gateway-controlled routing. |
+| Scalability    | Services must scale horizontally by role/domain (especially Booking, Notification, and BFF layers) to support growth in concurrent users and peak event traffic. |
+| Availability   | Core booking workflow should remain highly available with resilient event processing and service health checks; target 99.9% uptime for user-facing APIs. |
 
 ---
 
