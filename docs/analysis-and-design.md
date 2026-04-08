@@ -256,25 +256,71 @@ Service Contract specification for each service. Full OpenAPI specs:
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/bookings` | POST | `application/json` | 201 Created, 400 Bad Request |
-| `/bookings/{id}` | GET | `application/json` | 200 OK, 404 Not Found |
-| `/bookings/{id}/status` | PATCH | `application/json` | 200 OK, 404 |
+| `/bookings` | POST | `application/json` | 201 Created |
+| `/bookings/{id}` | GET | `application/json` | 200 OK |
+| `/bookings/{id}/status` | PATCH | `application/json` | 200 OK |
 
 **Scheduling Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
 | `/slots` | GET | `application/json` | 200 OK |
-| `/slots/{id}/reserve` | POST | `application/json` | 200 OK, 409 Conflict |
+| `/slots/{id}/reserve` | POST | `application/json` | 200 OK |
 
 **User Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/login` | POST | `application/json` | 200 OK, 401 Unauthorized |
+| `/login` | POST | `application/json` | 200 OK |
 | `/register` | POST | `application/json` | 201 Created |
 
-**Other service contracts are available in the api-specs repository directory.**
+**Meeting Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/meetings` | POST | `application/json` | 201 Created |
+
+**Notification Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/notifications` | POST | `application/json` | 201 Created |
+
+**Startup Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/startups` | GET | `application/json` | 200 OK |
+
+**Matchmaking Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/recommendations` | GET | `application/json` | 200 OK |
+
+**Funding Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/payments` | POST | `application/json` | 201 Created |
+
+**Resource Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/resources` | GET | `application/json` | 200 OK |
+
+**Feedback Service:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/feedbacks` | POST | `application/json` | 201 Created |
+
+**Admin BFF:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/admin/bookings/{id}/approve` | POST | `application/json` | 200 OK |
 
 ### 3.2 Service Logic Design
 
@@ -301,6 +347,41 @@ flowchart TD
     D --> E[Publish slot_confirmed event]
 ```
 
+**User Service Logic:**
+
+```mermaid
+flowchart TD
+    A[Receive Login Request] --> B{Validate Credentials}
+    B -->|Invalid| C[Return 401 Unauthorized]
+    B -->|Valid| D[Generate JWT Token]
+    D --> E[Return 200 OK with Token]
+```
+
+**Meeting Service Logic:**
+
+```mermaid
+flowchart TD
+    A[Consume slot_confirmed event] --> B[(Provision Virtual Meeting Room)]
+    B --> C[Publish meeting_auto_created event]
+```
+
+**Notification Service Logic:**
+
+```mermaid
+flowchart TD
+    A[Consume booking_confirmed event] --> B[Format Push Data]
+    B --> C[Push WebSocket Alert to Client]
+```
+
+**Startup Service Logic:**
+
+```mermaid
+flowchart TD
+    A[Receive Profile Check Request] --> B[(Fetch from Profile DB)]
+    B -->|Not Found| C[Return 404 Not Found]
+    B -->|Found| D[Return 200 OK data]
+```
+
 **Matchmaking Service Logic:**
 
 ```mermaid
@@ -317,4 +398,31 @@ flowchart TD
 flowchart TD
     A[Consume booking_approved event] --> B[(Lock Balance / Process Transaction)]
     B --> C[Publish payment_completed event]
+```
+
+**Resource Service Logic:**
+
+```mermaid
+flowchart TD
+    A[Consume slot_confirmed event] --> B[(Check Physical Room Availability)]
+    B --> C[(Reserve Room in DB)]
+    C --> D[Log Allocation]
+```
+
+**Feedback Service Logic:**
+
+```mermaid
+flowchart TD
+    A[Receive Feedback Submission] --> B[(Write to Feedback DB)]
+    B --> C[Trigger Data Pipeline Event]
+    C --> D[Return 201 Created]
+```
+
+**Admin BFF Logic:**
+
+```mermaid
+flowchart TD
+    A[Receive Manual Approval] --> B[Format API Request to Booking Svc]
+    B --> C[Forward to Booking Service API]
+    C --> D[Return Response to Dashboard UI]
 ```
