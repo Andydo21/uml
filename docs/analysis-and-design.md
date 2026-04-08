@@ -251,21 +251,32 @@ Service Contract specification for each service. Full OpenAPI specs:
 - [`docs/api-specs/resource-service.yaml`](api-specs/resource-service.yaml)
 - [`docs/api-specs/feedback-service.yaml`](api-specs/feedback-service.yaml)
 - [`docs/api-specs/admin-bff.yaml`](api-specs/admin-bff.yaml)
+- [`docs/api-specs/web-bff.yaml`](api-specs/web-bff.yaml)
 
 **Booking Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/bookings` | POST | `application/json` | 201 Created |
-| `/bookings/{id}` | GET | `application/json` | 200 OK |
-| `/bookings/{id}/status` | PATCH | `application/json` | 200 OK |
+| `/pitch-requests` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/pitch-requests/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
+| `/pitch-bookings` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/pitch-bookings/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
+| `/waitlists` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/waitlists/{id}` | GET, DELETE | `application/json` | 200 OK / 204 No Content |
+| `/pitch-booking-history` | GET | `application/json` | 200 OK |
+| `/pitch-booking-history/{id}` | GET | `application/json` | 200 OK |
 
 **Scheduling Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/slots` | GET | `application/json` | 200 OK |
-| `/slots/{id}/reserve` | POST | `application/json` | 200 OK |
+| `/availability-templates` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/availability-templates/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
+| `/availability-templates/by_investor` | GET | `application/json` | 200 OK |
+| `/pitch-slots` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/pitch-slots/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
+| `/pitch-slots/{id}/update_status` | PATCH | `application/json` | 200 OK |
+| `/pitch-slots/stats` | GET | `application/json` | 200 OK |
 
 **User Service:**
 
@@ -273,54 +284,107 @@ Service Contract specification for each service. Full OpenAPI specs:
 |----------|--------|------------|----------------|
 | `/login` | POST | `application/json` | 200 OK |
 | `/register` | POST | `application/json` | 201 Created |
+| `/users` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/users/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
 
 **Meeting Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/meetings` | POST | `application/json` | 201 Created |
+| `/meetings` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/meetings/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
 
 **Notification Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/notifications` | POST | `application/json` | 201 Created |
+| `/send` | POST | `application/json` | 200 OK |
+| `/list` | GET | `application/json` | 200 OK |
+| `/{pk}/read` | PATCH | `application/json` | 200 OK |
 
 **Startup Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/startups` | GET | `application/json` | 200 OK |
+| `/startups` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/startups/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
+| `/investors` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/investors/{id}` | GET, PUT, DELETE | `application/json` | 200 OK / 204 No Content |
 
 **Matchmaking Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/recommendations` | GET | `application/json` | 200 OK |
+| `/recommendations` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/recommendations/{id}` | GET | `application/json` | 200 OK |
+| `/interactions` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/interactions/{id}` | GET | `application/json` | 200 OK |
 
 **Funding Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/payments` | POST | `application/json` | 201 Created |
+| `/payments` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/payments/{id}` | GET, PUT | `application/json` | 200 OK |
 
 **Resource Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/resources` | GET | `application/json` | 200 OK |
+| `/resources` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/resources/{id}` | GET, PUT | `application/json` | 200 OK |
+| `/resource-reservations` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/resource-reservations/{id}` | GET | `application/json` | 200 OK |
 
 **Feedback Service:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/feedbacks` | POST | `application/json` | 201 Created |
+| `/feedbacks` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/feedbacks/{id}` | GET | `application/json` | 200 OK |
+| `/investment-interests` | GET, POST | `application/json` | 200 OK / 201 Created |
+| `/investment-interests/{id}` | GET | `application/json` | 200 OK |
 
 **Admin BFF:**
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/admin/bookings/{id}/approve` | POST | `application/json` | 200 OK |
+| `/dashboard` | GET | `application/json` | 200 OK |
+| `/startups` | GET | `application/json` | 200 OK |
+| `/startups/{startup_id}` | GET | `application/json` | 200 OK |
+| `/startups/{startup_id}/approve` | POST | `application/json` | 200 OK |
+| `/startups/{startup_id}/reject` | POST | `application/json` | 200 OK |
+| `/pitch-slots` | GET | `application/json` | 200 OK |
+| `/pitch-slots/{slot_id}/status` | PATCH | `application/json` | 200 OK |
+| `/pitch-requests` | GET | `application/json` | 200 OK |
+| `/pitch-requests/{pitch_id}/approve` | POST | `application/json` | 200 OK |
+| `/pitch-requests/{pitch_id}/reject` | POST | `application/json` | 200 OK |
+| `/users` | GET | `application/json` | 200 OK |
+| `/users/{user_id}` | GET | `application/json` | 200 OK |
+| `/users/{user_id}/ban` | POST | `application/json` | 200 OK |
+| `/users/{user_id}/block` | POST | `application/json` | 200 OK |
+| `/users/{user_id}/unblock` | POST | `application/json` | 200 OK |
+
+**Web BFF:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/home` | GET | `application/json` | 200 OK |
+| `/users/login` | POST | `application/json` | 200 OK |
+| `/users/register` | POST | `application/json` | 201 Created |
+| `/startups/{startup_id}` | GET | `application/json` | 200 OK |
+| `/startups/{startup_id}/approve` | POST | `application/json` | 200 OK |
+| `/startups/{startup_id}/reject` | POST | `application/json` | 200 OK |
+| `/investor/profile` | GET | `application/json` | 200 OK |
+| `/pitch/submit` | POST | `application/json` | 201 Created |
+| `/pitch/list` | GET | `application/json` | 200 OK |
+| `/pitch/{request_id}/approve` | POST | `application/json` | 200 OK |
+| `/pitch/{request_id}/reject` | POST | `application/json` | 200 OK |
+| `/slots` | GET | `application/json` | 200 OK |
+| `/slots/{slot_id}/book` | POST | `application/json` | 200 OK |
+| `/meetings` | GET | `application/json` | 200 OK |
+| `/feedback/submit` | POST | `application/json` | 201 Created |
+| `/feedbacks` | GET | `application/json` | 200 OK |
 
 ### 3.2 Service Logic Design
 

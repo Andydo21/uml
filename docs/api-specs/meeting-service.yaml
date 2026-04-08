@@ -6,7 +6,7 @@ info:
     Refer to analysis-and-design.md for more details.
   version: 1.0.0
 servers:
-  - url: http://localhost:8003
+  - url: http://localhost:4010
     description: Local development
 paths:
   /health:

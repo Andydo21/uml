@@ -6,7 +6,7 @@ info:
     Refer to analysis-and-design.md for more details.
   version: 1.0.0
 servers:
-  - url: http://localhost:8001
+  - url: http://localhost:4009
     description: Local development
 paths:
   /health:
@@ -23,24 +23,24 @@ paths:
                 properties:
                   status:
                     type: string
-                    example: ok
-  /bookings:
+                    example: healthy
+  /pitch-requests:
     get:
-      summary: List all bookings
-      operationId: listBookings
+      summary: List all pitch requests
+      operationId: listPitchRequests
       responses:
         '200':
-          description: A list of bookings
+          description: A list of pitch requests
     post:
-      summary: Request a pitch booking
-      operationId: requestPitchBooking
+      summary: Submit a new pitch request
+      operationId: createPitchRequest
       responses:
         '201':
-          description: Booking created
-  /bookings/{id}:
+          description: Pitch request created
+  /pitch-requests/{id}:
     get:
-      summary: Get booking details
-      operationId: getBookingDetails
+      summary: Get pitch request details
+      operationId: getPitchRequest
       parameters:
         - name: id
           in: path
@@ -49,10 +49,22 @@ paths:
             type: string
       responses:
         '200':
-          description: Booking details
+          description: Pitch request details
+    put:
+      summary: Update pitch request
+      operationId: updatePitchRequest
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pitch request updated
     delete:
-      summary: Cancel a booking
-      operationId: cancelBooking
+      summary: Delete pitch request
+      operationId: deletePitchRequest
       parameters:
         - name: id
           in: path
@@ -61,11 +73,24 @@ paths:
             type: string
       responses:
         '204':
-          description: Booking cancelled
-  /bookings/{id}/status:
-    patch:
-      summary: Update booking status
-      operationId: updateBookingStatus
+          description: Pitch request deleted
+  /pitch-bookings:
+    get:
+      summary: List all pitch bookings
+      operationId: listPitchBookings
+      responses:
+        '200':
+          description: A list of pitch bookings
+    post:
+      summary: Create a pitch booking
+      operationId: createPitchBooking
+      responses:
+        '201':
+          description: Pitch booking created
+  /pitch-bookings/{id}:
+    get:
+      summary: Get pitch booking details
+      operationId: getPitchBooking
       parameters:
         - name: id
           in: path
@@ -74,6 +99,88 @@ paths:
             type: string
       responses:
         '200':
-          description: Status updated
+          description: Pitch booking details
+    put:
+      summary: Update pitch booking
+      operationId: updatePitchBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pitch booking updated
+    delete:
+      summary: Cancel a pitch booking
+      operationId: cancelPitchBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Pitch booking cancelled
+  /waitlists:
+    get:
+      summary: List all waitlist entries
+      operationId: listWaitlists
+      responses:
+        '200':
+          description: A list of waitlist entries
+    post:
+      summary: Add to waitlist
+      operationId: createWaitlist
+      responses:
+        '201':
+          description: Waitlist entry created
+  /waitlists/{id}:
+    get:
+      summary: Get waitlist entry details
+      operationId: getWaitlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Waitlist entry details
+    delete:
+      summary: Remove from waitlist
+      operationId: deleteWaitlist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Waitlist entry removed
+  /pitch-booking-history:
+    get:
+      summary: List booking history
+      operationId: listPitchBookingHistory
+      responses:
+        '200':
+          description: A list of booking history entries
+  /pitch-booking-history/{id}:
+    get:
+      summary: Get booking history entry
+      operationId: getPitchBookingHistory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booking history entry details
 components:
   schemas: {}

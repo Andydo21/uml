@@ -6,47 +6,33 @@ info:
     Refer to analysis-and-design.md for more details.
   version: 1.0.0
 servers:
-  - url: http://localhost:8004
+  - url: http://localhost:4007
     description: Local development
 paths:
-  /health:
-    get:
-      summary: Health check
-      operationId: healthCheck
-      responses:
-        '200':
-          description: Service is healthy
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-  /notifications:
+  /send:
     post:
       summary: Send a notification
       operationId: sendNotification
       responses:
-        '201':
-          description: Notification sent
+        '200':
+          description: Notification sent successfully
+  /list:
     get:
-      summary: Get notification history
-      operationId: getNotificationHistory
+      summary: List all notifications
+      operationId: listNotifications
       responses:
         '200':
-          description: Notification history
-  /notifications/{id}:
+          description: A list of notifications
+  /{pk}/read:
     patch:
       summary: Mark notification as read
       operationId: markAsRead
       parameters:
-        - name: id
+        - name: pk
           in: path
           required: true
           schema:
-            type: string
+            type: integer
       responses:
         '200':
           description: Notification marked as read

@@ -5,7 +5,7 @@ info:
     API specification for Startup Service.
   version: 1.0.0
 servers:
-  - url: http://localhost:8009
+  - url: http://localhost:4002
     description: Local development
 paths:
   /health:

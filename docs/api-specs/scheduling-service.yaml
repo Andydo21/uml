@@ -6,7 +6,7 @@ info:
     Refer to analysis-and-design.md for more details.
   version: 1.0.0
 servers:
-  - url: http://localhost:8002
+  - url: http://localhost:4008
     description: Local development
 paths:
   /health:
@@ -23,18 +23,24 @@ paths:
                 properties:
                   status:
                     type: string
-                    example: ok
-  /slots:
+                    example: healthy
+  /availability-templates:
     get:
-      summary: Query available slots
-      operationId: queryAvailableSlots
+      summary: List availability templates
+      operationId: listAvailabilityTemplates
       responses:
         '200':
-          description: Available slots
-  /slots/{id}/reserve:
+          description: A list of availability templates
     post:
-      summary: Reserve a slot
-      operationId: reserveSlot
+      summary: Create availability template
+      operationId: createAvailabilityTemplate
+      responses:
+        '201':
+          description: Availability template created
+  /availability-templates/{id}:
+    get:
+      summary: Get availability template details
+      operationId: getAvailabilityTemplate
       parameters:
         - name: id
           in: path
@@ -43,11 +49,10 @@ paths:
             type: string
       responses:
         '200':
-          description: Slot reserved
-  /slots/{id}/release:
-    post:
-      summary: Release a reserved slot
-      operationId: releaseSlot
+          description: Availability template details
+    put:
+      summary: Update availability template
+      operationId: updateAvailabilityTemplate
       parameters:
         - name: id
           in: path
@@ -56,6 +61,112 @@ paths:
             type: string
       responses:
         '200':
-          description: Slot released
+          description: Availability template updated
+    delete:
+      summary: Delete availability template
+      operationId: deleteAvailabilityTemplate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Availability template deleted
+  /availability-templates/by_investor:
+    get:
+      summary: Get templates by investor
+      operationId: getAvailabilityTemplatesByInvestor
+      parameters:
+        - name: investor_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Templates for investor
+  /pitch-slots:
+    get:
+      summary: List pitch slots
+      operationId: listPitchSlots
+      parameters:
+        - name: investor_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A list of pitch slots
+    post:
+      summary: Create a pitch slot
+      operationId: createPitchSlot
+      responses:
+        '201':
+          description: Pitch slot created
+  /pitch-slots/{id}:
+    get:
+      summary: Get pitch slot details
+      operationId: getPitchSlot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pitch slot details
+    put:
+      summary: Update pitch slot
+      operationId: updatePitchSlot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pitch slot updated
+    delete:
+      summary: Delete pitch slot
+      operationId: deletePitchSlot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Pitch slot deleted
+  /pitch-slots/{id}/update_status:
+    patch:
+      summary: Update pitch slot status
+      operationId: updatePitchSlotStatus
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Slot status updated
+  /pitch-slots/stats:
+    get:
+      summary: Get slot statistics
+      operationId: getPitchSlotStats
+      responses:
+        '200':
+          description: Slot stats (total, booked, available)
 components:
   schemas: {}
