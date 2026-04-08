@@ -1,0 +1,50 @@
+openapi: 3.0.3
+info:
+  title: Admin BFF API
+  description: |
+    API specification for Admin Backend-for-Frontend.
+    Handles administrative workflows like manual booking approval and rejection.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3002
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+  /admin/bookings/{id}/approve:
+    post:
+      summary: Approve a pitch booking
+      operationId: approveBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booking approved
+        '400':
+          description: Invalid request
+  /admin/bookings/{id}/reject:
+    post:
+      summary: Reject a pitch booking
+      operationId: rejectBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booking rejected
+        '400':
+          description: Invalid request
+components:
+  schemas: {}

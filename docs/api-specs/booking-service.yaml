@@ -1,0 +1,79 @@
+openapi: 3.0.3
+info:
+  title: Booking Service API
+  description: |
+    API specification for Booking Service.
+    Refer to analysis-and-design.md for more details.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8001
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /bookings:
+    get:
+      summary: List all bookings
+      operationId: listBookings
+      responses:
+        '200':
+          description: A list of bookings
+    post:
+      summary: Request a pitch booking
+      operationId: requestPitchBooking
+      responses:
+        '201':
+          description: Booking created
+  /bookings/{id}:
+    get:
+      summary: Get booking details
+      operationId: getBookingDetails
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booking details
+    delete:
+      summary: Cancel a booking
+      operationId: cancelBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Booking cancelled
+  /bookings/{id}/status:
+    patch:
+      summary: Update booking status
+      operationId: updateBookingStatus
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status updated
+components:
+  schemas: {}

@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: Meeting Service API
+  description: |
+    API specification for Meeting Service.
+    Refer to analysis-and-design.md for more details.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8003
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /meetings:
+    post:
+      summary: Create a meeting
+      operationId: createMeeting
+      responses:
+        '201':
+          description: Meeting created
+  /meetings/{id}:
+    get:
+      summary: Get meeting details
+      operationId: getMeetingDetails
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Meeting details
+  /meetings/{id}/participants:
+    patch:
+      summary: Update meeting participants
+      operationId: updateMeetingParticipants
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Participants updated
+components:
+  schemas: {}

@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info:
+  title: Matchmaking Service API
+  description: |
+    API specification for Matchmaking Service.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8007
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+  /recommendations:
+    get:
+      summary: List recommendations
+      operationId: listRecommendations
+      responses:
+        '200':
+          description: A list of recommendations
+    post:
+      summary: Create a recommendation
+      operationId: createRecommendation
+      responses:
+        '201':
+          description: Recommendation created
+  /recommendations/{id}:
+    get:
+      summary: Get recommendation details
+      operationId: getRecommendation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Recommendation details
+  /interactions:
+    get:
+      summary: List interactions
+      operationId: listInteractions
+      responses:
+        '200':
+          description: A list of interactions
+    post:
+      summary: Create an interaction
+      operationId: createInteraction
+      responses:
+        '201':
+          description: Interaction created
+  /interactions/{id}:
+    get:
+      summary: Get interaction details
+      operationId: getInteraction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Interaction details
+components:
+  schemas: {}

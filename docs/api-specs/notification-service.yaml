@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: Notification Service API
+  description: |
+    API specification for Notification Service.
+    Refer to analysis-and-design.md for more details.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8004
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /notifications:
+    post:
+      summary: Send a notification
+      operationId: sendNotification
+      responses:
+        '201':
+          description: Notification sent
+    get:
+      summary: Get notification history
+      operationId: getNotificationHistory
+      responses:
+        '200':
+          description: Notification history
+  /notifications/{id}:
+    patch:
+      summary: Mark notification as read
+      operationId: markAsRead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification marked as read
+components:
+  schemas: {}

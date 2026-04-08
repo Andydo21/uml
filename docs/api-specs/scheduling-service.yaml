@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: Scheduling Service API
+  description: |
+    API specification for Scheduling Service.
+    Refer to analysis-and-design.md for more details.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8002
+    description: Local development
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /slots:
+    get:
+      summary: Query available slots
+      operationId: queryAvailableSlots
+      responses:
+        '200':
+          description: Available slots
+  /slots/{id}/reserve:
+    post:
+      summary: Reserve a slot
+      operationId: reserveSlot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Slot reserved
+  /slots/{id}/release:
+    post:
+      summary: Release a reserved slot
+      operationId: releaseSlot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Slot released
+components:
+  schemas: {}
