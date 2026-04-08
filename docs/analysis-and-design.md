@@ -52,8 +52,17 @@ List existing systems, databases, or legacy logic related to this process.
 | Kafka | Message Broker | Event-driven choreography for booking saga | Topic-based pub/sub |
 | Redis | Cache/PubSub | Caching and lightweight real-time support | Redis protocol |
 
+<<<<<<< HEAD
 ### 1.3 Non-Functional Requirements
 
+=======
+> If none exist, state: *"None — the process is currently performed manually."*
+
+### 1.3 Non-Functional Requirements
+
+Non-functional requirements serve as input for identifying Utility Service and Microservice Candidates in step 2.7.
+
+>>>>>>> origin/main
 | Requirement    | Description |
 |----------------|-------------|
 | Performance    | Booking request APIs should target sub-200ms average response for synchronous calls under normal load; asynchronous status propagation should complete within a few seconds end-to-end. |
@@ -67,6 +76,11 @@ List existing systems, databases, or legacy logic related to this process.
 
 ### 2.1 Decompose Business Process & 2.2 Filter Unsuitable Actions
 
+<<<<<<< HEAD
+=======
+Decompose the process from 1.1 into granular actions. Mark actions unsuitable for service encapsulation.
+
+>>>>>>> origin/main
 | # | Action | Actor | Description | Suitable? |
 |---|--------|-------|-------------|-----------|
 | 1 | Submit pitch booking request | Founder | Founder initiates booking for a pitch session | ✅ |
@@ -81,14 +95,24 @@ List existing systems, databases, or legacy logic related to this process.
 | 10 | Send real-time notifications | Notification Service | Push notifications to Founder and Investor | ✅ |
 | 11 | Approve/reject booking (admin review) | Administrator | Manual review and approval/rejection of booking | ❌ |
 
+<<<<<<< HEAD
 ### 2.3 Entity Service Candidates
 
+=======
+> Actions marked ❌: manual-only, require human judgment, or cannot be encapsulated as a service.
+
+### 2.3 Entity Service Candidates
+
+Identify business entities and group reusable (agnostic) actions into Entity Service Candidates.
+
+>>>>>>> origin/main
 | Entity | Service Candidate | Agnostic Actions |
 |--------|-------------------|------------------|
 | Booking | Booking Service | CreateBooking, ReadBooking, UpdateBooking, ListBookings, ChangeBookingStatus |
 | Slot | Scheduling Service | QueryAvailableSlots, ReserveSlot, ReleaseSlot, CheckSlotAvailability |
 | Meeting | Meeting Service | CreateMeeting, GetMeetingDetails, EndMeeting, UpdateMeetingParticipants |
 | Notification | Notification Service | SendNotification, GetNotificationHistory, MarkNotificationAsRead |
+<<<<<<< HEAD
 | User | User Service | AuthenticateUser, CreateUser, UpdateProfile, GetUserRole |
 | Startup | Startup Service | CreateStartupProfile, GetStartupDetails, CreateInvestorProfile |
 | Funding | Funding Service | ProcessPayment, GetPaymentStatus |
@@ -98,6 +122,13 @@ List existing systems, databases, or legacy logic related to this process.
 
 ### 2.4 Task Service Candidate
 
+=======
+
+### 2.4 Task Service Candidate
+
+Group process-specific (non-agnostic) actions into a Task Service Candidate.
+
+>>>>>>> origin/main
 | Non-agnostic Action | Task Service Candidate |
 |---------------------|------------------------|
 | Orchestrate pitch booking saga (request → reserve → create meeting → confirm) | Booking Service (Task/Orchestrator) |
@@ -107,6 +138,7 @@ List existing systems, databases, or legacy logic related to this process.
 
 ### 2.5 Identify Resources
 
+<<<<<<< HEAD
 | Entity / Process | Resource URI |
 |------------------|--------------|
 | Booking | `/bookings`, `/bookings/{id}`, `/bookings/{id}/status` |
@@ -120,6 +152,18 @@ List existing systems, databases, or legacy logic related to this process.
 | Matchmaking | `/recommendations`, `/interactions` |
 | Resource | `/resources`, `/resource-reservations` |
 | Feedback | `/feedbacks`, `/investment-interests` |
+=======
+Map entities/processes to REST URI Resources.
+
+| Entity / Process | Resource URI |
+|------------------|--------------|
+| Booking | `/bookings`, `/bookings/{id}`, `/bookings/{id}/status` |
+| Booking Events | `/bookings/{id}/events` |
+| Slot | `/slots`, `/slots/{id}`, `/slots?date={date}&time_start={start}&time_end={end}` |
+| Slot Reservation | `/slots/{id}/reserve`, `/slots/{id}/release` |
+| Meeting | `/meetings`, `/meetings/{id}`, `/meetings/{id}/participants` |
+| Notification | `/notifications`, `/notifications/{id}`, `/notifications?recipient={user_id}` |
+>>>>>>> origin/main
 
 ### 2.6 Associate Capabilities with Resources and Methods
 
@@ -127,6 +171,7 @@ List existing systems, databases, or legacy logic related to this process.
 |-------------------|------------|----------|-------------|
 | Booking Service | RequestPitchBooking | `/bookings` | POST |
 | Booking Service | GetBookingDetails | `/bookings/{id}` | GET |
+<<<<<<< HEAD
 | Scheduling Service | ReserveSlot | `/slots/{id}/reserve` | POST |
 | Meeting Service | CreateMeeting | `/meetings` | POST |
 | Notification Service | SendNotification | `/notifications` | POST |
@@ -153,10 +198,42 @@ List existing systems, databases, or legacy logic related to this process.
 
 ### 2.8 Service Composition Candidates
 
+=======
+| Booking Service | ListBookings | `/bookings` | GET |
+| Booking Service | UpdateBookingStatus | `/bookings/{id}/status` | PATCH |
+| Booking Service | CancelBooking | `/bookings/{id}` | DELETE |
+| Scheduling Service | QueryAvailableSlots | `/slots` | GET |
+| Scheduling Service | ReserveSlot | `/slots/{id}/reserve` | POST |
+| Scheduling Service | ReleaseSlot | `/slots/{id}/release` | POST |
+| Meeting Service | CreateMeeting | `/meetings` | POST |
+| Meeting Service | GetMeetingDetails | `/meetings/{id}` | GET |
+| Meeting Service | UpdateMeetingParticipants | `/meetings/{id}/participants` | PATCH |
+| Notification Service | SendNotification | `/notifications` | POST |
+| Notification Service | GetNotificationHistory | `/notifications` | GET |
+| Notification Service | MarkAsRead | `/notifications/{id}` | PATCH |
+
+### 2.7 Utility Service & Microservice Candidates
+
+Based on Non-Functional Requirements (1.3) and Processing Requirements, identify cross-cutting utility logic or logic requiring high autonomy/performance.
+
+| Candidate | Type (Utility / Microservice) | Justification |
+|-----------|-------------------------------|---------------|
+| Notification Service | Utility | Cross-cutting responsibility for real-time status updates across multiple entities. Requires high availability (99.9% SLA) and horizontal scalability per NFR (1.3). Uses WebSocket + Kafka for decoupled async delivery. |
+| API Gateway (APISIX) | Microservice | Entry point for all external client requests; handles authentication, rate limiting, request routing. Critical for security (1.3 requirement). |
+| Booking Service | Microservice | Orchestrates multi-step booking saga; manages state transitionsand compensation logic. High autonomy required for consistency. |
+| Scheduling Service | Microservice | Entity service managing domain logic for slot availability and reservation. Can scale independently based on slot query load. |
+| Meeting Service | Microservice | Auto-provision meeting infrastructure; can scale independently from booking volume. May integrate with external meeting/video platforms. |
+
+### 2.8 Service Composition Candidates
+
+Interaction diagram showing how Service Candidates collaborate to fulfill the business process.
+
+>>>>>>> origin/main
 ```mermaid
 sequenceDiagram
     participant Founder as Founder (Web Client)
     participant Gateway as API Gateway
+<<<<<<< HEAD
     participant UserSvc as User Service
     participant Matchmaking as Matchmaking Svc
     participant StartupSvc as Startup Service
@@ -186,11 +263,22 @@ sequenceDiagram
     BookingSvc->>StartupSvc: GET /startups/{id}
     StartupSvc-->>BookingSvc: 200 OK (Profile Ready)
     
+=======
+    participant BookingSvc as Booking Service
+    participant SchedulingSvc as Scheduling Service
+    participant MeetingSvc as Meeting Service
+    participant NotificationSvc as Notification Service
+    participant Kafka as Kafka (Event Bus)
+
+    Founder->>Gateway: POST /bookings (request pitch slot)
+    Gateway->>BookingSvc: Forward booking request
+>>>>>>> origin/main
     BookingSvc->>BookingSvc: Create booking (INITIALIZED)
     BookingSvc->>Kafka: Publish pitch_booking_initiated
     BookingSvc-->>Gateway: 201 Created + booking_id
     Gateway-->>Founder: Booking confirmed (ref)
 
+<<<<<<< HEAD
     %% Injection: Admin Approval & Payment
     par Admin Approval
         Kafka->>AdminBFF: Consume pitch_booking_initiated
@@ -201,36 +289,50 @@ sequenceDiagram
     end
 
     %% Original Scheduling Flow
+=======
+>>>>>>> origin/main
     Kafka->>SchedulingSvc: Consume pitch_booking_initiated
     SchedulingSvc->>SchedulingSvc: Query available slots
     SchedulingSvc->>SchedulingSvc: Reserve slot
     SchedulingSvc->>Kafka: Publish slot_confirmed
     
+<<<<<<< HEAD
     %% Injection: Resource Reservation
     Kafka->>ResourceSvc: Consume slot_confirmed
     ResourceSvc->>ResourceSvc: Reserve physical event resource
     
     %% Original Meeting Flow
+=======
+>>>>>>> origin/main
     Kafka->>MeetingSvc: Consume slot_confirmed
     MeetingSvc->>MeetingSvc: Create meeting room
     MeetingSvc->>Kafka: Publish meeting_auto_created
     
+<<<<<<< HEAD
     %% Original Booking Finalization
+=======
+>>>>>>> origin/main
     Kafka->>BookingSvc: Consume meeting_auto_created
     BookingSvc->>BookingSvc: Update booking → CONFIRMED
     BookingSvc->>Kafka: Publish booking_confirmed
     
+<<<<<<< HEAD
     %% Original Notification Flow
+=======
+>>>>>>> origin/main
     Kafka->>NotificationSvc: Consume booking_confirmed
     NotificationSvc->>NotificationSvc: Prepare notifications
     NotificationSvc->>Founder: WebSocket: Booking confirmed
     NotificationSvc->>Kafka: Publish notifications_sent
+<<<<<<< HEAD
 
     %% Post-Pitch Flow
     Note over Founder, FeedbackSvc: After Meeting Concludes
     Founder->>Gateway: POST /feedbacks
     Gateway->>FeedbackSvc: Store text feedback
     FeedbackSvc->>Matchmaking: Update ML interaction weights
+=======
+>>>>>>> origin/main
 ```
 
 ---
@@ -240,6 +342,7 @@ sequenceDiagram
 ### 3.1 Uniform Contract Design
 
 Service Contract specification for each service. Full OpenAPI specs:
+<<<<<<< HEAD
 - [`docs/api-specs/booking-service.yaml`](api-specs/booking-service.yaml)
 - [`docs/api-specs/scheduling-service.yaml`](api-specs/scheduling-service.yaml)
 - [`docs/api-specs/meeting-service.yaml`](api-specs/meeting-service.yaml)
@@ -490,3 +593,43 @@ flowchart TD
     B --> C[Forward to Booking Service API]
     C --> D[Return Response to Dashboard UI]
 ```
+=======
+- [`docs/api-specs/service-a.yaml`](api-specs/service-a.yaml)
+- [`docs/api-specs/service-b.yaml`](api-specs/service-b.yaml)
+
+**Service A:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+|          |        |            |                |
+
+**Service B:**
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+|          |        |            |                |
+
+### 3.2 Service Logic Design
+
+Internal processing flow for each service.
+
+**Service A:**
+
+```mermaid
+flowchart TD
+    A[Receive Request] --> B{Validate?}
+    B -->|Valid| C[(Process / DB)]
+    B -->|Invalid| D[Return 4xx Error]
+    C --> E[Return Response]
+```
+
+**Service B:**
+
+```mermaid
+flowchart TD
+    A[Receive Request] --> B{Validate?}
+    B -->|Valid| C[(Process / DB)]
+    B -->|Invalid| D[Return 4xx Error]
+    C --> E[Return Response]
+```
+>>>>>>> origin/main
