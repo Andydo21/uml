@@ -48,18 +48,17 @@ List existing systems, databases, or legacy logic related to this process.
 | Web BFF | Application service | Public-facing unified API for founders/investors | HTTP/REST |
 | Admin BFF | Application service | Admin operations for startup/pitch/user moderation | HTTP/REST |
 | API Gateway (APISIX) | Gateway | Routing, ingress, central entrypoint | HTTP reverse proxy |
-| User Service | Entity service | Register/login and user profile lifecycle | HTTP/REST + Kafka events |
-| Startup Service | Entity service | Startup and investor profile management | HTTP/REST + Kafka events |
-| Booking Service | Task + entity service | Pitch request, booking, waitlist lifecycle | HTTP/REST + Kafka choreography |
-| Scheduling Service | Entity service | Availability templates and pitch slots | HTTP/REST + Kafka events |
-| Meeting Service | Entity service | Meeting creation and participant handling | HTTP/REST + Kafka events |
-| Notification Service | Utility service | Notification send/list/read and event fanout | HTTP/REST + Kafka |
+| User Service | Entity service | Register/login and user profile lifecycle | HTTP/REST |
+| Startup Service | Entity service | Startup and investor profile management | HTTP/REST |
+| Booking Service | Task + entity service | Pitch request, booking, waitlist lifecycle | HTTP/REST |
+| Scheduling Service | Entity service | Availability templates and pitch slots | HTTP/REST |
+| Meeting Service | Entity service | Meeting creation and participant handling | HTTP/REST |
+| Notification Service | Utility service | Notification send/list/read and delivery to users | HTTP/REST |
 | Feedback Service | Entity service | Feedback and investment interest records | HTTP/REST |
 | Matchmaking Service | Utility/microservice | Interaction tracking and recommendation generation | HTTP/REST |
 | Resource Service | Entity service | Resource and reservation lifecycle | HTTP/REST |
 | Funding Service | Entity service | Payment records for follow-up funding flow | HTTP/REST |
 | PostgreSQL | Database | Persistent storage for all services | SQL |
-| Kafka | Event broker | Saga choreography and asynchronous integration | Pub/Sub |
 
 ### 1.3 Non-Functional Requirements
 
@@ -67,10 +66,10 @@ Non-functional requirements serve as input for identifying Utility Service and M
 
 | Requirement    | Description |
 |----------------|-------------|
-| Performance    | Main synchronous APIs should respond within 300ms average under normal load; heavy cross-service work should be asynchronous via Kafka. |
+| Performance    | Main synchronous APIs should respond within 300ms average under normal load, including direct inter-service REST calls in booking flow. |
 | Security       | Enforce authentication and role-based authorization at BFF/gateway, with auditability for state changes. |
 | Scalability    | Services must scale independently by domain load (booking/scheduling/notification hotspots). |
-| Availability   | Core booking flow should tolerate temporary internal failures through retries, idempotency, and eventual consistency. |
+| Availability   | Core booking flow should tolerate temporary internal failures through timeouts, retries, and idempotent write endpoints. |
 
 ---
 
@@ -194,9 +193,9 @@ Based on Non-Functional Requirements (1.3) and Processing Requirements, identify
 
 | Candidate | Type (Utility / Microservice) | Justification |
 |-----------|-------------------------------|---------------|
-| Notification Service | Utility + Microservice | Cross-cutting concern for all business outcomes; should scale independently for high fanout and real-time updates. |
+| Notification Service | Utility + Microservice | Shared concern for booking, meeting, and feedback outcomes; can scale independently when notification volume grows. |
 | Matchmaking Service | Microservice | Recommendation logic is compute-heavy and domain-specific, suitable for independent scaling and evolution. |
-| Booking Service | Task Microservice | Core process coordinator with state transitions and saga orchestration/choreography responsibilities. |
+| Booking Service | Task Microservice | Core process coordinator with state transitions and direct synchronous calls to scheduling, meeting, and notification services. |
 | Scheduling Service | Microservice | Slot allocation has contention and consistency requirements, needs autonomy for high write concurrency. |
 | Funding Service | Microservice | Financial records require separate lifecycle, stricter audit/security controls, and idempotent writes. |
 | Resource Service | Microservice | Physical/virtual resource reservation has separate throughput and business policies from core booking. |
@@ -222,7 +221,7 @@ sequenceDiagram
     SchedulingService-->>BookingService: Slot confirmed
     BookingService->>MeetingService: POST /meetings
     MeetingService-->>BookingService: Meeting created
-    BookingService->>NotificationService: Publish booking result
+    BookingService->>NotificationService: POST /send
     NotificationService-->>Founder: Real-time notification
     Founder->>WebBFF: Submit feedback after meeting
     WebBFF->>FeedbackService: POST /feedbacks
@@ -340,7 +339,7 @@ flowchart TD
     E -->|No slot| F[Create or update Waitlist state]
     E -->|Slot confirmed| G[Call Meeting Service create meeting]
     G --> H[Update Booking status]
-    H --> I[Publish event for Notification]
+    H --> I[Call Notification Service /send]
     I --> J[Return success response]
 ```
 
@@ -368,11 +367,11 @@ flowchart TD
     D --> E[Return meeting details]
 ```
 
-**Notification Service (Utility Event Handler):**
+**Notification Service (Utility Handler):**
 
 ```mermaid
 flowchart TD
-    A[Receive event or API /send] --> B{Payload valid?}
+    A[Receive API /send] --> B{Payload valid?}
     B -->|Invalid| C[Return 4xx]
     B -->|Valid| D[Create notification record]
     D --> E[Push realtime message]
