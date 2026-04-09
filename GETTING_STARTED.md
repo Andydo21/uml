@@ -76,11 +76,6 @@ microservices-assignment-starter/
 │   ├── readme.md
 │   └── src/
 │
-├── gateway/                        # API Gateway
-│   ├── Dockerfile
-│   ├── readme.md
-│   └── src/
-│
 ├── services/                       # Backend microservices
 │   ├── service-a/
 │   │   ├── Dockerfile

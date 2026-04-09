@@ -72,6 +72,11 @@ def _outbox_payload_with_saga_meta(request, payload):
         enriched_payload['_idempotency_key'] = idempotency_key
     return enriched_payload
 
+
+@api_view(['GET'])
+def health_check(request):
+    return Response({'status': 'healthy', 'service': 'notification-service'})
+
 @api_view(['POST'])
 def send_notification(request):
     """

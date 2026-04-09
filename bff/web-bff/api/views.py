@@ -104,6 +104,12 @@ FUNDING_SERVICE = config('FUNDING_SERVICE_URL', default='http://funding-service:
 RESOURCE_SERVICE = config('RESOURCE_SERVICE_URL', default='http://resource-service:4005')
 NOTIFICATION_SERVICE = config('NOTIFICATION_SERVICE_URL', default='http://notification-service:4007')
 
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def health_check(request):
+    return Response({'status': 'healthy', 'service': 'web-bff'})
+
 def role_required(allowed_roles):
     def decorator(f):
         @wraps(f)

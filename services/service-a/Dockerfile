@@ -1,8 +1,8 @@
-# Service A — Dockerfile
-# Replace with your actual setup.
-# See .ai/prompts/create-dockerfile.md for templates (Node.js, Python, Java, Go, .NET).
-#
-# Requirements: expose port 5000, implement GET /health endpoint.
+FROM nginx:alpine
 
-# TODO: Replace with your actual Dockerfile.
-FROM scratch
+RUN printf "ok\n" > /usr/share/nginx/html/health \
+	&& sed -i 's/listen       80;/listen       5000;/' /etc/nginx/conf.d/default.conf
+
+EXPOSE 5000
+
+CMD ["nginx", "-g", "daemon off;"]

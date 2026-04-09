@@ -1,301 +1,135 @@
-# 🏗️ System Architecture
+# System Architecture
 
-## 1. Overview
+> This document is completed after [Analysis and Design](analysis-and-design.md).
+> Based on the Service Candidates and Non-Functional Requirements identified there, this architecture selects suitable patterns and deployment structure.
 
-The **Startup Ecosystem Management Platform** is a comprehensive microservices-based system designed to facilitate efficient startup-investor matching, pitch booking coordination, and ecosystem management.
+**References:**
+1. *Service-Oriented Architecture: Analysis and Design for Services and Microservices* - Thomas Erl (2nd Edition)
+2. *Microservices Patterns: With Examples in Java* - Chris Richardson
+3. *Bai tap - Phat trien phan mem huong dich vu* - Hung Dang
 
-**Problem Solved**: Traditional startup funding processes are fragmented, lacking centralized coordination for pitch sessions, real-time communication, and systematic feedback collection. The platform provides a unified solution for managing the entire startup lifecycle from registration to funding.
+---
 
-**Target Users**:
-- **Founders**: Startup owners seeking funding and mentorship opportunities
-- **Investors**: Individuals and companies looking for investment opportunities
-- **Administrators**: Platform managers overseeing ecosystem health and compliance
-- **General Users**: Visitors browsing startups and attending public pitch events
+## 1. Pattern Selection
 
-**Key Quality Attributes**:
-- **Scalability**: Horizontal scaling to support growing startup and investor communities
-- **Reliability**: 99.9% uptime with fault-tolerant design patterns
-- **Performance**: Sub-200ms API response times for optimal user experience
-- **Security**: Enterprise-grade authentication and data protection
-- **Maintainability**: Modular architecture enabling independent service development and deployment
+Select patterns based on business/technical justifications from your analysis.
 
-## 2. Architecture Style
+| Pattern | Selected? | Business/Technical Justification |
+|---------|-----------|----------------------------------|
+| API Gateway | Yes | Centralized routing, access control, and entrypoint simplification for many backend services. |
+| Database per Service | Yes | Domain ownership is separated by service schema and service-level data responsibility. |
+| Shared Database | No | Avoid tight coupling and cross-service schema dependencies at business logic layer. |
+| Saga | No | Current scope uses synchronous REST orchestration and endpoint-level transaction boundaries. |
+| Event-driven / Message Queue | No | Current assignment scope prioritizes simpler synchronous implementation and observability. |
+| CQRS | No | Read/write complexity is not high enough to justify model separation in this phase. |
+| Circuit Breaker | Yes | Needed at caller side for outbound HTTP resilience and timeout isolation. |
+| Service Registry / Discovery | No | Docker Compose DNS-based service naming is sufficient for current deployment scope. |
+| Other: BFF (Backend for Frontend) | Yes | Separate web and admin APIs to keep client-specific concerns isolated. |
 
-The system employs multiple architectural patterns to achieve scalability, reliability, and maintainability:
+> Reference: *Microservices Patterns* - Chris Richardson, chapters on decomposition, data management, and communication patterns.
 
-- [x] **Microservices**: Decomposed into 13 independent services based on business domains
-- [x] **API Gateway pattern**: Apache APISIX provides unified entry point with routing, authentication, and rate limiting
-- [x] **Event-driven / Message queue**: Kafka-based asynchronous communication for eventual consistency
-- [x] **Database per service**: Each service owns its database schema for loose coupling
-- [x] **Saga pattern**: Choreography-based saga for distributed transactions (pitch booking flow)
-- [x] **BFF (Backend for Frontend) pattern**: Separate BFFs for web and admin interfaces
-- [x] **Outbox pattern**: Reliable event publishing with transactional outbox tables
+---
 
-## 3. System Components
+## 2. System Components
 
 | Component | Responsibility | Tech Stack | Port |
 |-----------|----------------|------------|------|
-| **Frontend Service** | UI server, static asset serving | Django/Nginx | - |
-| **Apache APISIX Gateway** | API routing, auth, rate limiting, load balancing | Apache APISIX | 80, 9180 |
-| **Web BFF** | Frontend API aggregation, request orchestration | Django REST Framework | - |
-| **Admin BFF** | Admin-specific API aggregation, enhanced permissions | Django REST Framework | 3002 |
-| **User Service** | User authentication, profiles, role management | Django, PostgreSQL | 4001 |
-| **Startup Service** | Startup registration, categories, reviews, investor profiles | Django, PostgreSQL | 4002 |
-| **Scheduling Service** | Time slot management, availability tracking | Django, PostgreSQL, Redis | 4008 |
-| **Booking Service** | Pitch booking orchestration, saga coordination | Django, PostgreSQL, Kafka | 4009 |
-| **Meeting Service** | Meeting room allocation, video conference integration | Django, PostgreSQL | 4010 |
-| **Feedback Service** | Feedback collection, rating aggregation | Django, PostgreSQL | 4011 |
-| **Notification Service** | Real-time notifications, event publishing, WebSocket | Django, PostgreSQL, Redis, Kafka | 4007 |
-| **Funding Service** | Investment tracking, funding round management | Django, PostgreSQL | 4004 |
-| **Resource Service** | Physical resource management, equipment booking | Django, PostgreSQL | 4005 |
-| **Matchmaking Service** | Algorithm-based matching, recommendations | Django, PostgreSQL | 4006 |
-| **PostgreSQL** | Primary relational database for all services | PostgreSQL 15 | 5432 |
-| **Kafka** | Event streaming, message broker | Apache Kafka | 9092 |
-| **Redis** | Caching, session storage, pub/sub | Redis 7 | 6379 |
-| **Prometheus** | Metrics collection, monitoring | Prometheus | 9090 |
-| **Grafana** | Visualization, dashboards | Grafana | 3100 |
+| Frontend | User interface for founder/investor/admin | Frontend service + static assets | 80 (via gateway route) |
+| Gateway | Ingress routing and API proxy | Apache APISIX | 80, 9180 |
+| Web BFF | Public API composition for founder/investor flows | Django REST Framework | 3001 |
+| Admin BFF | Admin API composition and moderation flows | Django REST Framework | 3002 |
+| User Service | Authentication and user profile management | Django + PostgreSQL | 4001 |
+| Startup Service | Startup/investor profile lifecycle | Django + PostgreSQL | 4002 |
+| Funding Service | Payment record management | Django + PostgreSQL | 4004 |
+| Resource Service | Resource and reservation management | Django + PostgreSQL | 4005 |
+| Matchmaking Service | Recommendation and interaction management | Django + PostgreSQL | 4006 |
+| Notification Service | Notification send/list/read and realtime delivery | Django + PostgreSQL | 4007 |
+| Scheduling Service | Availability templates and pitch slot management | Django + PostgreSQL | 4008 |
+| Booking Service | Pitch request, booking, waitlist orchestration | Django + PostgreSQL | 4009 |
+| Meeting Service | Meeting creation and participant management | Django + PostgreSQL | 4010 |
+| Feedback Service | Feedback and investment interest management | Django + PostgreSQL | 4011 |
+| Database | Persistent storage | PostgreSQL | 5432 |
 
-## 4. Communication Patterns
+---
 
-The system uses a hybrid communication approach combining synchronous and asynchronous patterns:
-
-**Synchronous Communication**:
-- **REST APIs**: Primary communication pattern between BFFs and core services
-- **HTTP/JSON**: Standard protocol for request-response interactions
-- **Service Discovery**: Docker Compose internal DNS for service resolution
-
-**Asynchronous Communication**:
-- **Apache Kafka**: Event-driven communication for eventual consistency
-- **WebSocket**: Real-time notifications from Notification Service to clients
-- **Redis Pub/Sub**: Lightweight pub/sub for caching invalidation
+## 3. Communication
 
 ### Inter-service Communication Matrix
 
-| From → To | User Service | Startup Service | Booking Service | Scheduling Service | Meeting Service | Notification Service | Gateway |
-|-----------|--------------|-----------------|-----------------|-------------------|------------------|---------------------|---------|
-| **Frontend** | - | - | - | - | - | WebSocket | REST |
-| **Web BFF** | REST | REST | REST | REST | REST | REST | - |
-| **Admin BFF** | REST | REST | REST | REST | REST | REST | - |
-| **Gateway** | REST | REST | REST | REST | REST | REST | - |
-| **Booking Service** | REST (validation) | REST (validation) | - | REST (reserve) | Events | Events | - |
-| **Scheduling Service** | - | - | REST (confirm) | - | Events | Events | - |
-| **Meeting Service** | - | - | REST (create) | - | - | Events | - |
-| **Startup Service** | Events (role update) | - | - | - | - | Events | - |
-| **User Service** | - | Events (user created) | - | - | - | Events | - |
-| **Notification Service** | - | - | Events | Events | Events | - | - |
+| From -> To | Gateway | Web BFF | Admin BFF | User | Startup | Booking | Scheduling | Meeting | Notification | Feedback | Matchmaking | Resource | Funding | Database |
+|------------|---------|---------|-----------|------|---------|---------|------------|---------|--------------|----------|-------------|----------|---------|----------|
+| Frontend | HTTP | - | - | - | - | - | - | - | WebSocket/HTTP | - | - | - | - | - |
+| Gateway | - | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | - |
+| Web BFF | - | - | - | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | - |
+| Admin BFF | - | - | - | HTTP | HTTP | HTTP | HTTP | HTTP | HTTP | - | - | - | - | - |
+| Booking Service | - | - | - | HTTP | HTTP | - | HTTP | HTTP | HTTP | - | - | - | - | SQL |
+| Scheduling Service | - | - | - | - | - | HTTP | - | - | - | - | - | - | - | SQL |
+| Meeting Service | - | - | - | - | - | HTTP | HTTP | - | HTTP | - | - | HTTP | HTTP | SQL |
+| Notification Service | - | - | - | - | - | - | - | - | - | - | - | - | - | SQL |
+| Feedback Service | - | - | - | HTTP | - | - | - | HTTP | HTTP | - | HTTP | - | - | SQL |
+| Matchmaking Service | - | - | - | HTTP | - | - | - | - | - | - | - | - | - | SQL |
+| Resource Service | - | - | - | - | - | - | - | - | - | - | - | - | - | SQL |
+| Funding Service | - | - | - | HTTP | - | - | - | - | - | - | - | - | - | SQL |
 
-**Event Topics (Kafka)**:
-- `pitch_booking_initiated`
-- `slot_confirmed` 
-- `meeting_auto_created`
-- `booking_confirmed`
-- `startup_approved`
-- `user_role_updated`
-- `notification_events`
+**Communication Notes:**
+- External clients always enter through API Gateway.
+- BFF layer is the primary caller for service APIs.
+- Core business flow (booking -> scheduling -> meeting -> notification) uses synchronous REST calls.
+- All services expose health endpoint `GET /health`.
 
-## 5. Data Flow
+---
 
-The system handles multiple request patterns depending on the use case:
+## 4. Architecture Diagram
 
-**Typical User Request Flow**:
-```
-User → Frontend → APISIX Gateway → Web BFF → Core Service(s) → PostgreSQL
-                                        ↓
-                                    Kafka Events → Notification Service → WebSocket → User
-```
-
-**Pitch Booking Saga Flow**:
-```
-Founder → Frontend → Gateway → Web BFF → Booking Service (INITIALIZED)
-                         ↓
-                    Kafka: pitch_booking_initiated
-                         ↓
-    Scheduling Service (reserve slot) → Kafka: slot_confirmed
-                         ↓
-    Meeting Service (create meeting) → Kafka: meeting_auto_created  
-                         ↓
-    Booking Service (confirm) → Kafka: booking_confirmed
-                         ↓
-    Notification Service → Real-time WebSocket to all participants
-```
-
-**Admin Approval Flow**:
-```
-Admin → Frontend → Gateway → Admin BFF → Startup Service (approve)
-                         ↓
-                    Kafka: startup_approved
-                         ↓
-    User Service (update role to 'founder') → Kafka: user_role_updated
-                         ↓
-    Notification Service → Role change notification
-```
-
-**Real-time Notification Flow**:
-```
-Any Service → Kafka Event → Notification Service → WebSocket → Connected Clients
-```
-
-## 6. Architecture Diagram
+> Place diagrams in `docs/asset/` and reference here.
 
 ```mermaid
-graph TB
-    subgraph "Client Layer"
-        U[Users]
-        F[Founders]
-        I[Investors]
-        A[Administrators]
-    end
-    
-    subgraph "Gateway Layer"
-        GW[Apache APISIX Gateway<br/>Port: 80, 9180]
-    end
-    
-    subgraph "BFF Layer"
-        WebBFF[Web BFF<br/>Django REST Framework]
-        AdminBFF[Admin BFF<br/>Port: 3002]
-        Frontend[Frontend Service<br/>Django/Nginx]
-    end
-    
-    subgraph "Core Microservices"
-        UserSvc[User Service<br/>Port: 4001]
-        StartupSvc[Startup Service<br/>Port: 4002]
-        BookingSvc[Booking Service<br/>Port: 4009]
-        SchedSvc[Scheduling Service<br/>Port: 4008]
-        MeetingSvc[Meeting Service<br/>Port: 4010]
-        FeedbackSvc[Feedback Service<br/>Port: 4011]
-        NotifySvc[Notification Service<br/>Port: 4007]
-        FundingSvc[Funding Service<br/>Port: 4004]
-        ResourceSvc[Resource Service<br/>Port: 4005]
-        MatchSvc[Matchmaking Service<br/>Port: 4006]
-    end
-    
-    subgraph "Infrastructure"
-        Kafka[(Apache Kafka<br/>Port: 9092)]
-        Postgres[(PostgreSQL<br/>Port: 5432)]
-        Redis[(Redis<br/>Port: 6379)]
-        Prometheus[Prometheus<br/>Port: 9090]
-        Grafana[Grafana<br/>Port: 3100]
-    end
-    
-    %% Connections
-    U & F & I --> GW
-    A --> GW
-    GW --> WebBFF
-    GW --> AdminBFF
-    GW --> Frontend
-    
-    WebBFF --> UserSvc & StartupSvc & BookingSvc & SchedSvc & MeetingSvc
-    AdminBFF --> UserSvc & StartupSvc & BookingSvc & SchedSvc
-    
-    %% Service to Infrastructure
-    UserSvc --> Postgres
-    StartupSvc --> Postgres
-    BookingSvc --> Postgres & Kafka
-    SchedSvc --> Postgres & Redis
-    MeetingSvc --> Postgres
-    FeedbackSvc --> Postgres
-    NotifySvc --> Postgres & Redis & Kafka
-    FundingSvc --> Postgres
-    ResourceSvc --> Postgres
-    MatchSvc --> Postgres
-    
-    %% Event-driven connections
-    BookingSvc -.->|events| Kafka
-    SchedSvc -.->|events| Kafka
-    MeetingSvc -.->|events| Kafka
-    NotifySvc -.->|events| Kafka
-    Kafka -.->|consume| SchedSvc
-    Kafka -.->|consume| MeetingSvc
-    Kafka -.->|consume| BookingSvc
-    Kafka -.->|consume| NotifySvc
-    
-    %% Monitoring
-    Prometheus --> UserSvc & StartupSvc & BookingSvc & SchedSvc & MeetingSvc
-    Grafana --> Prometheus
+graph LR
+    U[User] --> FE[Frontend]
+    FE --> GW[API Gateway - APISIX]
+
+    GW --> WBFF[Web BFF]
+    GW --> ABFF[Admin BFF]
+
+    WBFF --> USER[User Service]
+    WBFF --> STARTUP[Startup Service]
+    WBFF --> BOOK[Booking Service]
+    WBFF --> SCHED[Scheduling Service]
+    WBFF --> MEET[Meeting Service]
+    WBFF --> NOTI[Notification Service]
+    WBFF --> FEED[Feedback Service]
+    WBFF --> MATCH[Matchmaking Service]
+    WBFF --> RES[Resource Service]
+    WBFF --> FUND[Funding Service]
+
+    ABFF --> USER
+    ABFF --> STARTUP
+    ABFF --> BOOK
+    ABFF --> SCHED
+    ABFF --> MEET
+
+    USER --> DB[(PostgreSQL)]
+    STARTUP --> DB
+    BOOK --> DB
+    SCHED --> DB
+    MEET --> DB
+    NOTI --> DB
+    FEED --> DB
+    MATCH --> DB
+    RES --> DB
+    FUND --> DB
 ```
 
-**Key Architecture Patterns Illustrated:**
-1. **API Gateway Pattern**: Single entry point through APISIX
-2. **BFF Pattern**: Separate backend-for-frontend services
-3. **Microservices**: Independent, domain-specific services
-4. **Event-Driven**: Kafka for asynchronous communication
-5. **Database per Service**: Each service owns its data
-6. **Saga Pattern**: Distributed transaction coordination via events
+---
 
-## 7. Deployment
+## 5. Deployment
 
-**Containerization Strategy**:
-- All services containerized with multi-stage Docker builds for optimized images
-- Health checks implemented for all services (HTTP endpoints and database connectivity)
-- Environment-based configuration via Docker environment variables
+- All services are containerized with Docker.
+- Services are orchestrated via Docker Compose.
+- Internal communication uses Docker Compose DNS service names.
+- API Gateway routes external traffic to BFF/services.
+- Single startup command:
 
-**Orchestration**:
-- **Docker Compose**: Development and small-scale production deployments
-- **Service Dependencies**: Proper startup ordering with `depends_on` and health checks
-- **Network Isolation**: Internal Docker network for secure service communication
-- **Volume Management**: Persistent data volumes for PostgreSQL and Redis
-
-**Infrastructure Components**:
-- **PostgreSQL**: Single instance with persistent volume for all service databases
-- **Kafka Cluster**: Single broker with Zookeeper for development
-- **Redis**: Single instance with persistence for caching and sessions
-- **Monitoring Stack**: Prometheus + Grafana for observability
-
-**Deployment Commands**:
 ```bash
-# Start all services
-docker-compose up -d --build
-
-# Initialize API Gateway routes
-python setup_apisix_routes.py
-
-# View logs
-docker-compose logs -f [service-name]
-
-# Stop all services  
-docker-compose down
+docker compose up --build
 ```
-
-**Environment Configuration**:
-- Database connections via `DB_HOST=postgres`
-- Kafka bootstrap servers via `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`
-- Redis cache via `REDIS_HOST=redis`
-- Service-to-service communication via internal DNS
-
-## 8. Scalability & Fault Tolerance
-
-**Independent Service Scaling**:
-- **Horizontal Scaling**: Each service can be scaled independently via `docker-compose up --scale service-name=N`
-- **Resource Allocation**: CPU and memory limits defined per service
-- **Load Distribution**: APISIX Gateway provides round-robin load balancing
-- **Stateless Services**: All business services designed as stateless for easy scaling
-
-**Service Failure Handling**:
-- **Graceful Degradation**: Services continue operating with reduced functionality when dependencies fail
-- **Circuit Breakers**: Implement retry logic with exponential backoff for inter-service calls
-- **Timeout Handling**: Configurable timeouts for all external service calls
-- **Health Monitoring**: Continuous health checks with automatic service restart
-
-**Data Consistency Mechanisms**:
-- **Saga Pattern**: Distributed transactions orchestrated via Kafka events with compensation
-- **Outbox Pattern**: Reliable event publishing with transactional guarantees
-- **Eventual Consistency**: Services eventually converge to consistent state via events
-- **Idempotency**: All event handlers designed to be idempotent for safe retries
-
-**Fault Recovery Strategies**:
-- **Automatic Recovery**: Docker Compose automatically restarts failed services
-- **Dead Letter Queues**: Failed Kafka events routed to DLQ for manual processing
-- **Database Recovery**: Point-in-time recovery capabilities with PostgreSQL WAL
-- **Cache Recovery**: Redis persistence ensures cache survives restarts
-
-**Monitoring & Alerting**:
-- **Health Checks**: HTTP endpoints for all services (`/health/`)
-- **Metrics Collection**: Prometheus metrics for request latency, error rates, throughput
-- **Distributed Tracing**: Request correlation IDs for end-to-end tracing
-- **Alerting**: Grafana dashboards for system health and performance monitoring
-
-**High Availability Features**:
-- **Redundant Components**: Multiple replicas for critical services (Web BFF: 2 replicas)
-- **Database Resilience**: PostgreSQL with connection pooling and failover support
-- **Message Queue Durability**: Kafka topics with replication factor for data durability
-- **Session Replication**: Redis cluster for session state management

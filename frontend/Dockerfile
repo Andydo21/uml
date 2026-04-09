@@ -1,8 +1,14 @@
-# Frontend — Dockerfile
-# Replace with your actual setup.
-# See .ai/prompts/create-dockerfile.md for templates (React, Vue, Angular, static, SSR).
-#
-# Requirements: expose port 3000, production-ready build.
+FROM nginx:alpine
 
-# TODO: Replace with your actual Dockerfile.
-FROM scratch
+WORKDIR /usr/share/nginx/html
+
+# Serve both public and admin static pages.
+COPY web/ ./
+COPY admin/ ./admin/
+
+# Configure Nginx to listen on 3000.
+RUN printf "server {\n  listen 3000;\n  server_name _;\n  root /usr/share/nginx/html;\n  index index.html;\n  location / {\n    try_files $uri $uri/ /index.html;\n  }\n}\n" > /etc/nginx/conf.d/default.conf
+
+EXPOSE 3000
+
+CMD ["nginx", "-g", "daemon off;"]

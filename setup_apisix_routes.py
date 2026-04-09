@@ -56,7 +56,7 @@ if __name__ == "__main__":
     create_route("2", "/admin/*", {"admin-bff:3002": 1}, "Admin-BFF", use_jwt=False)
     
     # Route for UI / Auth (Frontend Service)
-    create_route("3", "/ui/*", {"frontend-service:8000": 1}, "Frontend-UI-Service")
+    create_route("3", "/ui/*", {"frontend-service:3000": 1}, "Frontend-UI-Service")
     
     # Route for Notifications (REST API)
     create_route("4", "/api/notifications/*", {"notification-service:4007": 1}, "Notification-Service-API")
