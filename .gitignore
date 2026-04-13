@@ -70,3 +70,29 @@ __pycache__/
 .mypy_cache/
 .dmypy.json
 dmypy.json
+
+# ─── Java / Maven / Spring Boot ──────────────────────────────────────────────
+
+# Maven build output — compiled classes + packaged JARs. DO NOT COMMIT.
+target/
+
+# Compiled Java class files
+*.class
+
+# Package artifacts
+*.jar
+*.war
+*.ear
+
+# IntelliJ IDEA project files
+*.iml
+*.ipr
+*.iws
+out/
+.idea/
+
+# Eclipse / STS project files
+.classpath
+.project
+.settings/
+.factorypath

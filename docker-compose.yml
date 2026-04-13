@@ -124,18 +124,16 @@ services:
     volumes:
       - ./services/user-service:/app
 
-  # Pitching Service
+  # Scheduling Service (Spring Boot)
   scheduling-service:
     build: ./services/scheduling-service
     ports:
       - "4008:4008"
     environment:
-      - DEBUG=True
       - DB_NAME=microservices
       - DB_USER=user
       - DB_PASSWORD=password
       - DB_HOST=postgres
-      - REDIS_HOST=redis
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
 
     depends_on:
@@ -143,8 +141,6 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
-    volumes:
-      - ./services/scheduling-service:/app
 
   booking-service:
     build: ./services/booking-service
