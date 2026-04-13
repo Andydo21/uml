@@ -39,14 +39,6 @@ Ngay khi đơn xin pitching được chuyển sang trạng thái APPROVED, Start
 1. **Tham gia họp:** Startup và Investor sử dụng link họp trực tuyến được cung cấp để tham gia.
 2. **Cập nhật trạng thái:** Sau khi thời gian họp kết thúc, buổi pitching được đánh dấu là "Đã hoàn thành".
 
-### Giai đoạn 5: Hậu Pitching (Phản hồi & Cấp Vốn)
-Sau khi hai bên gặp mặt, có 3 quy trình vệ tinh diễn ra:
-1. **Phản hồi (Feedback):** Nhà đầu tư để lại nhận xét, chấm điểm và góp ý chi tiết cho Startup về ý tưởng, tiềm năng thị trường, khả năng thực thi.
-2. **Kết nối Nguồn lực (Resource & Matchmaking):** Dựa vào đánh giá, nền tảng có thể gợi ý thêm các khóa huấn luyện (Resource đồ án môn) hoặc kết nối Startup với các Partner khác phù hợp hơn.
-3. **Đầu tư (Funding):** Nếu Investor quyết định mở hầu bao, một hồ sơ Funding Request sẽ được tạo và lưu trữ trên hệ thống để bắt đầu quá trình thẩm định sâu hơn (Due Diligence).
-
----
-
 ## 3. Các Xử Lý Phụ Trợ (Alternative Flows)
 
 *   **Hủy lịch hẹn tự nguyện:** Nếu vì lý do bất khả kháng, Startup hoặc Investor chủ động Hủy (Cancel) lịch hẹn, hệ thống sẽ giải phóng khung giờ đó thành "Trống" trở lại để người khác có cơ hội đặt, đồng thời gửi thông báo xin lỗi/cập nhật đến đối tác.

@@ -6,7 +6,7 @@
 **References:**
 1. Service-Oriented Architecture: Analysis and Design for Services and Microservices - Thomas Erl (2nd Edition)
 2. Microservices Patterns: With Examples in Java - Chris Richardson
-3. Bai tap - Phat trien phan mem huong dich vu - Hung Dang
+3. Service-Oriented Software Development Exercise - Hung Dang
 
 ---
 
@@ -16,57 +16,48 @@
 
 Describe or diagram the high-level Business Process to be automated.
 
-- **Domain**: Startup Ecosystem Management
-- **Business Process**: Pitch Booking and Session Coordination for Startup-Investor Matching
-- **Actors**: Founder, Investor, Administrator, System
-- **Scope**: Includes user registration/login, startup profile management, pitch request lifecycle, slot scheduling, meeting creation, notifications, post-meeting feedback, recommendation tracking, resource reservation, and optional funding request. Excludes legal contract signing and external payment gateway settlement details.
+- **Domain**: Startup Ecosystem / Investor Relations
+- **Business Process**: Startup Pitch Booking and Meeting Scheduling Process
+- **Actors**: Startup (Founder), Investor, Admin
+- **Scope**:
+    - **In scope**: submitting a pitch request, reviewing and approving or rejecting the request by an Admin or Investor, booking an available pitch slot, locking the slot to prevent double-booking, and automatically creating a virtual meeting room (Zoom) upon confirmation.
+    - **Out of scope**: Room/slot searching and filtering UI, user profile management, payment processing, and matchmaking logic.
 
 **Process Diagram:**
 
 ```mermaid
 flowchart TD
-    A[Founder register/login] --> B[Founder creates or updates startup profile]
-    B --> C[Founder submits pitch request]
-    C --> D[System checks available pitch slots]
-    D -->|Available| E[Reserve slot]
-    D -->|No slot| E1[Move request to waitlist]
-    E --> F[Create meeting]
-    F --> G[Admin reviews pitch request]
-    G -->|Approve| H[Booking status CONFIRMED]
-    G -->|Reject| I[Booking status REJECTED]
-    H --> J[Send notifications]
-    J --> K[Collect feedback and investment interest]
-    K --> L[Update recommendations and follow-up resources/funding]
+    A([Startup registers & logs in]) --> B[Submit Pitch Request]
+    B --> C{Admin / Investor Reviews}
+    C -->|Rejected| D([End: Pitch Rejected])
+    C -->|Approved| E[Browse Available Pitch Slots]
+    E --> F[Book a Pitch Slot]
+    F --> G{Slot Still Available?}
+    G -->|No| H([End: Booking Failed - Slot Taken])
+    G -->|Yes| I[Lock Slot]
+    I --> J[System Auto-creates Zoom Meeting]
+    J --> K{Meeting Created?}
+    K -->|No| L[Rollback: Release Slot + Mark Booking Failed]
+    K -->|Yes| M([Booking CONFIRMED - Meeting URL ready])
 ```
 
 ### 1.2 Existing Automation Systems
 
 List existing systems, databases, or legacy logic related to this process.
 
-| System Name | Type | Current Role | Interaction Method |
-|-------------|------|--------------|-------------------|
-| API Gateway (APISIX) | Gateway | Routing, ingress, central entrypoint | HTTP reverse proxy |
-| User Service | Entity service | Register/login and user profile lifecycle | HTTP/REST |
-| Startup Service | Entity service | Startup and investor profile management | HTTP/REST |
-| Booking Service | Task + entity service | Pitch request, booking, waitlist lifecycle | HTTP/REST |
-| Scheduling Service | Entity service | Availability templates and pitch slots | HTTP/REST |
-| Meeting Service | Entity service | Meeting creation and participant handling | HTTP/REST |
-| Notification Service | Utility service | Notification send/list/read and delivery to users | HTTP/REST |
-| Feedback Service | Entity service | Feedback and investment interest records | HTTP/REST |
-| Matchmaking Service | Utility/microservice | Interaction tracking and recommendation generation | HTTP/REST |
-| Resource Service | Entity service | Resource and reservation lifecycle | HTTP/REST |
-| Funding Service | Entity service | Payment records for follow-up funding flow | HTTP/REST |
+**NONE**
+
+> *None — the process is currently performed manually or does not have a prior automated system in production.*
 
 ### 1.3 Non-Functional Requirements
 
 Non-functional requirements serve as input for identifying Utility Service and Microservice Candidates in step 2.7.
 
-| Requirement    | Description |
-|----------------|-------------|
-| Performance    | Main synchronous APIs should respond within 300ms average under normal load, including direct inter-service REST calls in booking flow. |
-| Security       | Enforce authentication and role-based authorization at gateway and service layer, with auditability for state changes. |
-| Scalability    | Services must scale independently by domain load (booking/scheduling/notification hotspots). |
-| Availability   | Core booking flow should tolerate temporary internal failures through timeouts, retries, and idempotent write endpoints. |
+| Requirement  | Description |
+|--------------|-------------|
+| Security     | All API endpoints are protected via JWT-based authentication. The role claim (`admin`, `investor`, `founder`, `user`) extracted from the token controls access to approval and booking actions. |
+| Consistency  | The system must maintain strong consistency between Booking status and Slot availability across services. A Saga pattern with compensating transactions ensures that a failed meeting creation causes the previously locked slot to be released automatically. |
+| Scalability  | The Scheduling Service must handle high concurrent booking requests and prevent race conditions (two startups booking the same slot simultaneously) using pessimistic database locking. |
 
 ---
 
@@ -78,20 +69,20 @@ Decompose the process from 1.1 into granular actions. Mark actions unsuitable fo
 
 | # | Action | Actor | Description | Suitable? |
 |---|--------|-------|-------------|-----------|
-| 1 | Register account | Founder / Investor | Create user identity | ✅ |
-| 2 | Login | Founder / Investor / Admin | Authenticate and receive access context | ✅ |
-| 3 | Create or update startup profile | Founder | Maintain startup data | ✅ |
-| 4 | Submit pitch request | Founder | Open request to pitch with investors | ✅ |
-| 5 | Review pitch request | Admin | Human judgment for approve/reject | ❌ |
-| 6 | Query available slots | Founder / System | Find feasible time slots | ✅ |
-| 7 | Reserve slot | System | Lock slot for selected pitch | ✅ |
-| 8 | Create meeting | System | Create meeting record for confirmed slot | ✅ |
-| 9 | Send booking notification | System | Notify founder and investor outcomes | ✅ |
-| 10 | Submit post-meeting feedback | Investor | Store quality and outcome feedback | ✅ |
-| 11 | Track interaction and generate recommendations | System | Feed recommendation logic | ✅ |
-| 12 | Allocate resources and create funding/payment record | System / Admin | Post-pitch support activities | ✅ |
+| 1 | Register / Login | Startup, Investor | User creates an account or authenticates, receiving a signed JWT token with role claims. | ✅ |
+| 2 | Submit Pitch Request | Startup | Startup submits a pitch application with title and pitch deck URL, creating a `PitchRequest` record with status `REGISTERED`. | ✅ |
+| 3 | Review Pitch Request | Admin / Investor | Admin or Investor manually reads the pitch deck and decides to approve or reject. | ❌ |
+| 4 | Approve / Reject Pitch Request | Admin / Investor | System records the reviewer's decision, updating `PitchRequest` status to `APPROVED` or `REJECTED`. | ✅ |
+| 5 | Create Pitch Slot | Investor | Investor defines an available time slot (date, start/end time) in the Scheduling Service. | ✅ |
+| 6 | Browse Available Slots | Startup | Startup views slots with status `AVAILABLE` to choose from. | ✅ |
+| 7 | Book a Pitch Slot | Startup | Startup selects a slot, creating a `PitchBooking` record with status `INITIALIZED`. | ✅ |
+| 8 | Lock Pitch Slot | System | System atomically checks slot availability and changes status to `BOOKED` to prevent concurrent double-booking. | ✅ |
+| 9 | Auto-create Virtual Meeting | System | System automatically generates a Zoom meeting URL linked to the confirmed booking. | ✅ |
+| 10 | Release Slot (Compensation) | System | If meeting creation fails, the system releases the slot (`BOOKED` → `AVAILABLE`) as a compensating transaction. | ✅ |
+| 11 | Confirm / Fail Booking | System | System finalizes the booking status to `CONFIRMED` on success or `FAILED` on any step failure. | ✅ |
+| 12 | Cancel Booking | Startup | Startup manually cancels an active booking; the slot is released and a history record is created. | ✅ |
 
-> Actions marked ❌: manual-only or requiring human judgment (admin decision itself). The system still encapsulates the final state update API.
+> Actions marked ❌: manual-only, require human judgment, or cannot be encapsulated as a service.
 
 ### 2.3 Entity Service Candidates
 
@@ -99,25 +90,12 @@ Identify business entities and group reusable (agnostic) actions into Entity Ser
 
 | Entity | Service Candidate | Agnostic Actions |
 |--------|-------------------|------------------|
-| User | User Service | Register, Login, List/Retrieve/Update/Delete user |
-| Startup | Startup Service | Create, List/Retrieve, Update, Delete startup |
-| Investor | Startup Service | Create, List/Retrieve, Update, Delete investor |
-| PitchRequest | Booking Service | Create, List/Retrieve, Update, Delete pitch request |
-| PitchBooking | Booking Service | Create, List/Retrieve, Update, Delete booking |
-| Waitlist | Booking Service | Create, List/Retrieve, Update, Delete waitlist |
-| BookingHistory | Booking Service | List/Retrieve history |
-| AvailabilityTemplate | Scheduling Service | Create, List/Retrieve, Update, Delete template |
-| PitchSlot | Scheduling Service | Create, List/Retrieve, Update, Delete, update status |
-| Meeting | Meeting Service | Create, List/Retrieve, Update, Delete meeting |
-| MeetingParticipant | Meeting Service | Add/remove meeting participants |
-| Notification | Notification Service | Send, list by user, mark as read |
-| Feedback | Feedback Service | Create, List/Retrieve, Update, Delete feedback |
-| InvestmentInterest | Feedback Service | Create, List/Retrieve, Update, Delete investment interest |
-| Resource | Resource Service | Create, List/Retrieve, Update, Delete resource |
-| ResourceReservation | Resource Service | Create, List/Retrieve, Update, Delete reservation |
-| Payment | Funding Service | Create, List/Retrieve, Update, Delete payment |
-| Recommendation | Matchmaking Service | Create/List/Retrieve/Update/Delete recommendation |
-| Interaction | Matchmaking Service | Create/List/Retrieve/Update/Delete interaction |
+| User | User Service | Register user / Authenticate user / Get user list / Update user / Get user statistics |
+| Pitch Request | Booking Service | Create pitch request / Approve pitch request / Reject pitch request / Get pitch requests by startup |
+| Pitch Booking | Booking Service | Create booking / Get booking details / Cancel booking / Get booking history |
+| Pitch Slot | Scheduling Service | Create pitch slot / Get available slots / Lock slot / Release slot / Update slot status |
+| Availability Template | Scheduling Service | Create availability template / Get templates by investor |
+| Meeting | Meeting Service | Create meeting / Get meeting details / Update meeting status |
 
 ### 2.4 Task Service Candidate
 
@@ -125,104 +103,131 @@ Group process-specific (non-agnostic) actions into a Task Service Candidate.
 
 | Non-agnostic Action | Task Service Candidate |
 |---------------------|------------------------|
-| Coordinate pitch request -> slot reservation -> meeting creation -> booking confirmation | Booking Service (PitchBookingCoordinator) |
-| Handle startup approval and downstream role/notification propagation | Startup Service + User Service + Notification Service |
-| Handle post-meeting loop (feedback + recommendation update) | Feedback Service + Matchmaking Service |
-| Coordinate support workflow after confirmation (resource/funding follow-up) | Resource Service + Funding Service |
+| Coordinate: submit booking → lock slot → auto-create meeting → confirm booking or compensate on failure | Booking Task Service (Saga Coordinator) |
 
 ### 2.5 Identify Resources
 
 Map entities/processes to REST URI Resources.
 
-| Entity / Process | Resource URI |
-|------------------|--------------|
-| User/Auth | `/register`, `/login`, `/users`, `/users/{id}` |
-| Startup | `/startups`, `/startups/{id}` |
-| Investor | `/investors`, `/investors/{id}` |
-| Pitch Request | `/pitch-requests`, `/pitch-requests/{id}` |
-| Pitch Booking | `/pitch-bookings`, `/pitch-bookings/{id}` |
-| Waitlist | `/waitlists`, `/waitlists/{id}` |
-| Booking History | `/pitch-booking-history`, `/pitch-booking-history/{id}` |
-| Availability Template | `/availability-templates`, `/availability-templates/{id}`, `/availability-templates/by_investor` |
-| Pitch Slot | `/pitch-slots`, `/pitch-slots/{id}`, `/pitch-slots/{id}/update_status`, `/pitch-slots/stats` |
-| Meeting | `/meetings`, `/meetings/{id}`, `/meetings/{id}/participants` |
-| Notification | `/send`, `/list`, `/{pk}/read` |
-| Feedback | `/feedbacks`, `/feedbacks/{id}` |
-| Investment Interest | `/investment-interests`, `/investment-interests/{id}` |
-| Payment | `/payments`, `/payments/{id}` |
-| Resource | `/resources`, `/resources/{id}` |
-| Resource Reservation | `/resource-reservations`, `/resource-reservations/{id}` |
-| Recommendation | `/recommendations`, `/recommendations/{id}` |
-| Interaction | `/interactions`, `/interactions/{id}` |
+| Entity / Process | Resource URI | Owned By |
+|------------------|--------------|----------|
+| User registration | `/register/` | User Service |
+| User login | `/login/` | User Service |
+| User entity | `/users/` | User Service |
+| Pitch Request | `/api/pitch-requests/` | Booking Service |
+| Pitch Request (approve) | `/api/pitch-requests/{id}/approve/` | Booking Service |
+| Pitch Request (reject) | `/api/pitch-requests/{id}/reject/` | Booking Service |
+| Pitch Booking | `/api/pitch-bookings/` | Booking Service |
+| Pitch Booking (cancel) | `/api/pitch-bookings/{id}/cancel/` | Booking Service |
+| Availability Template | `/availability-templates/` | Scheduling Service |
+| Pitch Slot | `/pitch-slots/` | Scheduling Service |
+| Pitch Slot (lock/release) | `/pitch-slots/{id}/update_status/` | Scheduling Service |
+| Meeting | `/meetings/` | Meeting Service |
 
 ### 2.6 Associate Capabilities with Resources and Methods
 
 | Service Candidate | Capability | Resource | HTTP Method |
 |-------------------|------------|----------|-------------|
-| User Service | Register account | `/register` | POST |
-| User Service | Login | `/login` | POST |
-| User Service | User CRUD | `/users`, `/users/{id}` | GET, POST, PUT, DELETE |
-| Startup Service | Startup CRUD | `/startups`, `/startups/{id}` | GET, POST, PUT, DELETE |
-| Startup Service | Investor CRUD | `/investors`, `/investors/{id}` | GET, POST, PUT, DELETE |
-| Booking Service | Pitch request CRUD | `/pitch-requests`, `/pitch-requests/{id}` | GET, POST, PUT, DELETE |
-| Booking Service | Pitch booking CRUD | `/pitch-bookings`, `/pitch-bookings/{id}` | GET, POST, PUT, DELETE |
-| Booking Service | Waitlist CRUD | `/waitlists`, `/waitlists/{id}` | GET, POST, PUT, DELETE |
-| Scheduling Service | Availability template CRUD | `/availability-templates`, `/availability-templates/{id}` | GET, POST, PUT, DELETE |
-| Scheduling Service | Get templates by investor | `/availability-templates/by_investor` | GET |
-| Scheduling Service | Pitch slot CRUD | `/pitch-slots`, `/pitch-slots/{id}` | GET, POST, PUT, DELETE |
-| Scheduling Service | Update slot status | `/pitch-slots/{id}/update_status` | PATCH |
-| Meeting Service | Meeting CRUD | `/meetings`, `/meetings/{id}` | GET, POST, PUT, DELETE |
-| Meeting Service | Participant management | `/meetings/{id}/participants` | PATCH |
-| Notification Service | Send notification | `/send` | POST |
-| Notification Service | List notifications | `/list` | GET |
-| Notification Service | Mark notification read | `/{pk}/read` | PATCH |
-| Feedback Service | Feedback CRUD | `/feedbacks`, `/feedbacks/{id}` | GET, POST, PUT, DELETE |
-| Feedback Service | Investment interest CRUD | `/investment-interests`, `/investment-interests/{id}` | GET, POST, PUT, DELETE |
-| Matchmaking Service | Recommendation CRUD | `/recommendations`, `/recommendations/{id}` | GET, POST, PUT, DELETE |
-| Matchmaking Service | Interaction CRUD | `/interactions`, `/interactions/{id}` | GET, POST, PUT, DELETE |
-| Resource Service | Resource CRUD | `/resources`, `/resources/{id}` | GET, POST, PUT, DELETE |
-| Resource Service | Reservation CRUD | `/resource-reservations`, `/resource-reservations/{id}` | GET, POST, PUT, DELETE |
-| Funding Service | Payment CRUD | `/payments`, `/payments/{id}` | GET, POST, PUT, DELETE |
+| User Service | Register | `/register/` | POST |
+| User Service | Login | `/login/` | POST |
+| User Service | Get / Update / Delete user | `/users/{id}/` | GET / PATCH / DELETE |
+| User Service | Get user statistics | `/users/stats/` | GET |
+| Booking Service | Submit pitch request | `/api/pitch-requests/` | POST |
+| Booking Service | List pitch requests | `/api/pitch-requests/` | GET |
+| Booking Service | Approve pitch request | `/api/pitch-requests/{id}/approve/` | POST |
+| Booking Service | Reject pitch request | `/api/pitch-requests/{id}/reject/` | POST |
+| Booking Service | Create booking | `/api/pitch-bookings/` | POST |
+| Booking Service | Cancel booking | `/api/pitch-bookings/{id}/cancel/` | POST |
+| Scheduling Service | Create availability template | `/availability-templates/` | POST |
+| Scheduling Service | Get templates by investor | `/availability-templates/by_investor/` | GET |
+| Scheduling Service | Create pitch slot | `/pitch-slots/` | POST |
+| Scheduling Service | List available slots | `/pitch-slots/?status=AVAILABLE` | GET |
+| Scheduling Service | Update slot status (lock/release) | `/pitch-slots/{id}/update_status/` | PATCH |
+| Scheduling Service | Get slot statistics | `/pitch-slots/stats/` | GET |
+| Meeting Service | Create meeting | `/meetings/` | POST |
+| Meeting Service | List meetings | `/meetings/` | GET |
+| Meeting Service | Update meeting status | `/meetings/{id}/` | PATCH |
 
 ### 2.7 Utility Service & Microservice Candidates
 
 Based on Non-Functional Requirements (1.3) and Processing Requirements, identify cross-cutting utility logic or logic requiring high autonomy/performance.
 
-| Candidate | Type (Utility / Microservice) | Justification |
-|-----------|-------------------------------|---------------|
-| Notification Service | Utility + Microservice | Shared concern for booking, meeting, and feedback outcomes; can scale independently when notification volume grows. |
-| Matchmaking Service | Microservice | Recommendation logic is compute-heavy and domain-specific, suitable for independent scaling and evolution. |
-| Booking Service | Task Microservice | Core process coordinator with state transitions and direct synchronous calls to scheduling, meeting, and notification services. |
-| Scheduling Service | Microservice | Slot allocation has contention and consistency requirements, needs autonomy for high write concurrency. |
-| Funding Service | Microservice | Financial records require separate lifecycle, stricter audit/security controls, and idempotent writes. |
-| Resource Service | Microservice | Physical/virtual resource reservation has separate throughput and business policies from core booking. |
+| Candidate | Type | Justification |
+|-----------|------|---------------|
+| Scheduling Service | Microservice | Requires high autonomy and strict concurrency control. Uses pessimistic locking during slot reservation to prevent two concurrent bookings from acquiring the same slot simultaneously. |
+| Booking Service | Microservice | Acts as the Saga initiator and result aggregator. Manages the distributed booking transaction and compensating logic across multiple bounded contexts. |
+| Meeting Service | Microservice | Auto-creates virtual meeting rooms asynchronously in response to confirmed slot reservations. Communicates with Scheduling Service to retrieve slot timing data. |
+| Web BFF (Backend-For-Frontend) | Utility Service | Cross-cutting aggregation layer that proxies and composes data from all downstream microservices, and enforces role-based access control using the JWT role claim. |
+| Notification Service *(planned)* | Utility Service | Cross-cutting concern to asynchronously send confirmation emails to Startup and Investor once a booking is `CONFIRMED`. |
 
 ### 2.8 Service Composition Candidates
 
-Interaction diagram showing how Service Candidates collaborate to fulfill the business process.
+Interaction diagram showing how Service Candidates collaborate to fulfil the Pitch Booking business process.
 
 ```mermaid
 sequenceDiagram
-    participant Founder
-    participant WebBFF
-    participant BookingService
-    participant SchedulingService
-    participant MeetingService
-    participant NotificationService
-    participant FeedbackService
-    participant MatchmakingService
+    participant Client as Client (Browser)
+    participant GW as API Gateway
+    participant BFF as Web BFF
+    participant US as User Service
+    participant BS as Booking Service
+    participant SS as Scheduling Service
+    participant MS as Meeting Service
 
-    Founder->>WebBFF: Submit pitch request
-    WebBFF->>BookingService: POST /pitch-requests
-    BookingService->>SchedulingService: Reserve pitch slot
-    SchedulingService-->>BookingService: Slot confirmed
-    BookingService->>MeetingService: POST /meetings
-    MeetingService-->>BookingService: Meeting created
-    BookingService->>NotificationService: POST /send
-    NotificationService-->>Founder: Real-time notification
-    Founder->>WebBFF: Submit feedback after meeting
-    WebBFF->>FeedbackService: POST /feedbacks
-    FeedbackService->>MatchmakingService: Track interaction/update recommendations
+    %% Step 1: Authentication
+    Client->>GW: POST /users/login/
+    GW->>BFF: Forward
+    BFF->>US: POST /login/
+    US-->>BFF: JWT Token (role, username, email)
+    BFF-->>Client: 200 OK + JWT
+
+    %% Step 2: Submit Pitch Request
+    Client->>GW: POST /pitch/submit/ + JWT
+    GW->>BFF: Forward
+    BFF->>BS: POST /api/pitch-requests/
+    BS-->>BFF: 201 Created (PitchRequest: REGISTERED)
+    BFF-->>Client: 201 Created
+
+    %% Step 3: Approve Pitch Request
+    Client->>GW: POST /pitch/{id}/approve/ (Admin or Investor role)
+    GW->>BFF: Forward
+    BFF->>BS: POST /api/pitch-requests/{id}/approve/
+    BS-->>BFF: 200 OK (PitchRequest: APPROVED)
+    BFF-->>Client: 200 OK
+
+    %% Step 4: Book a Slot — Saga Begins
+    Client->>GW: POST /api/pitch-bookings/ (pitch_slot_id)
+    GW->>BFF: Forward
+    BFF->>BS: POST /api/pitch-bookings/
+    BS-->>BFF: 201 Created (PitchBooking: INITIALIZED)
+    BFF-->>Client: 201 Created
+
+    %% Saga Step 1: Lock the slot
+    BS->>SS: PATCH /pitch-slots/{id}/update_status/ (status: BOOKED)
+
+    alt Slot is AVAILABLE
+        SS-->>BS: 200 OK (Slot BOOKED)
+
+        %% Saga Step 2: Auto-create meeting
+        BS->>MS: POST /meetings/ (booking_id, slot timing)
+        MS->>SS: GET /pitch-slots/{id}/ (fetch start/end time)
+        SS-->>MS: start_time, end_time
+        MS->>MS: Create Meeting (Zoom URL)
+
+        alt Meeting Created Successfully
+            MS-->>BS: 201 Created (Meeting)
+            BS->>BS: booking.status = CONFIRMED ✅
+        else Meeting Creation Failed
+            MS-->>BS: Error
+            Note over BS,SS: SAGA COMPENSATION
+            BS->>SS: PATCH /pitch-slots/{id}/update_status/ (status: AVAILABLE)
+            BS->>BS: booking.status = FAILED ❌
+        end
+
+    else Slot is NOT available
+        SS-->>BS: 409 Conflict
+        BS->>BS: booking.status = FAILED ❌
+    end
 ```
 
 ---
@@ -231,203 +236,124 @@ sequenceDiagram
 
 ### 3.1 Uniform Contract Design
 
-Service Contract specification for each service. Full OpenAPI specs:
-- [docs/api-specs/user-service.yaml](api-specs/user-service.yaml)
-- [docs/api-specs/startup-service.yaml](api-specs/startup-service.yaml)
-- [docs/api-specs/booking-service.yaml](api-specs/booking-service.yaml)
-- [docs/api-specs/scheduling-service.yaml](api-specs/scheduling-service.yaml)
-- [docs/api-specs/meeting-service.yaml](api-specs/meeting-service.yaml)
-- [docs/api-specs/notification-service.yaml](api-specs/notification-service.yaml)
-- [docs/api-specs/feedback-service.yaml](api-specs/feedback-service.yaml)
-- [docs/api-specs/matchmaking-service.yaml](api-specs/matchmaking-service.yaml)
-- [docs/api-specs/resource-service.yaml](api-specs/resource-service.yaml)
-- [docs/api-specs/funding-service.yaml](api-specs/funding-service.yaml)
-- [docs/api-specs/web-bff.yaml](api-specs/web-bff.yaml)
-- [docs/api-specs/admin-bff.yaml](api-specs/admin-bff.yaml)
+Service Contract specification for each service. All APIs use `Content-Type: application/json`.
 
-**Core Process Contracts (Booking + Scheduling + Meeting + Notification):**
+**User Service** (port 4001):
 
 | Endpoint | Method | Media Type | Response Codes |
 |----------|--------|------------|----------------|
-| `/pitch-requests` | GET, POST | `application/json` | 200, 201, 400 |
-| `/pitch-requests/{id}` | GET, PUT, DELETE | `application/json` | 200, 204, 404 |
-| `/pitch-bookings` | GET, POST | `application/json` | 200, 201 |
-| `/pitch-bookings/{id}` | GET, PUT, DELETE | `application/json` | 200, 204, 404 |
-| `/availability-templates` | GET, POST | `application/json` | 200, 201 |
-| `/pitch-slots` | GET, POST | `application/json` | 200, 201 |
-| `/pitch-slots/{id}/update_status` | PATCH | `application/json` | 200, 400, 404 |
-| `/meetings` | GET, POST | `application/json` | 200, 201 |
-| `/meetings/{id}/participants` | PATCH | `application/json` | 200, 400, 404 |
-| `/send` | POST | `application/json` | 200, 400 |
-| `/list` | GET | `application/json` | 200 |
-| `/{pk}/read` | PATCH | `application/json` | 200, 404 |
+| `/register/` | POST | application/json | 201 Created, 400 Bad Request |
+| `/login/` | POST | application/json | 200 OK, 401 Unauthorized, 403 Forbidden (Banned) |
+| `/users/` | GET | application/json | 200 OK |
+| `/users/{id}/` | GET / PATCH / DELETE | application/json | 200 OK, 400 Bad Request, 404 Not Found |
+| `/users/stats/` | GET | application/json | 200 OK |
+| `/health/` | GET | application/json | 200 OK |
 
-**Supporting Contracts (User + Startup + Feedback + Matchmaking + Resource + Funding):**
+**Booking Service** (port 4009):
 
-| Endpoint Group | Method | Media Type | Response Codes |
-|----------------|--------|------------|----------------|
-| `/register`, `/login` | POST | `application/json` | 200, 201, 400, 401 |
-| `/users`, `/users/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/startups`, `/startups/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/investors`, `/investors/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/feedbacks`, `/feedbacks/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/investment-interests`, `/investment-interests/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/recommendations`, `/recommendations/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/interactions`, `/interactions/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/resources`, `/resources/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/resource-reservations`, `/resource-reservations/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
-| `/payments`, `/payments/{id}` | GET, POST, PUT, DELETE | `application/json` | 200, 201, 204, 404 |
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/api/pitch-requests/` | GET / POST | application/json | 200 OK, 201 Created, 400 Bad Request |
+| `/api/pitch-requests/{id}/approve/` | POST | application/json | 200 OK, 404 Not Found |
+| `/api/pitch-requests/{id}/reject/` | POST | application/json | 200 OK, 404 Not Found |
+| `/api/pitch-bookings/` | GET / POST | application/json | 200 OK, 201 Created, 400 Bad Request |
+| `/api/pitch-bookings/{id}/cancel/` | POST | application/json | 200 OK, 400 Bad Request |
+| `/api/pitch-booking-history/` | GET | application/json | 200 OK |
+| `/health/` | GET | application/json | 200 OK |
+
+**Scheduling Service** (port 4008):
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/availability-templates/` | GET / POST | application/json | 200 OK, 201 Created, 400 Bad Request |
+| `/availability-templates/by_investor/` | GET | application/json | 200 OK, 400 Bad Request |
+| `/pitch-slots/` | GET / POST | application/json | 200 OK, 201 Created, 400 Bad Request |
+| `/pitch-slots/{id}/` | GET / PATCH / DELETE | application/json | 200 OK, 404 Not Found |
+| `/pitch-slots/{id}/update_status/` | PATCH | application/json | 200 OK, 400 Bad Request, 404 Not Found |
+| `/pitch-slots/stats/` | GET | application/json | 200 OK |
+| `/health/` | GET | application/json | 200 OK |
+
+**Meeting Service** (port 4010):
+
+| Endpoint | Method | Media Type | Response Codes |
+|----------|--------|------------|----------------|
+| `/meetings/` | GET / POST | application/json | 200 OK, 201 Created, 400 Bad Request |
+| `/meetings/{id}/` | GET / PATCH / DELETE | application/json | 200 OK, 400 Bad Request, 404 Not Found |
+| `/health/` | GET | application/json | 200 OK |
+
+---
 
 ### 3.2 Service Logic Design
 
-Internal processing flow for each service.
+Internal processing flow for core services.
 
-**Web BFF (Client-facing Composition):**
+**1. Booking Service — Saga Coordinator:**
 
-```mermaid
-flowchart TD
-    A[Receive request from Founder or Investor] --> B{Authenticated?}
-    B -->|No| C[Return 401]
-    B -->|Yes| D[Validate input and route by use case]
-    D --> E[Call target domain service]
-    E --> F[Normalize response for frontend]
-    F --> G[Return JSON response]
-```
-
-**Admin BFF (Admin Composition):**
+This flow illustrates the Booking Service's role in managing the distributed transaction: initiating the booking, coordinating the slot lock and meeting creation, and executing compensating transactions on failure.
 
 ```mermaid
 flowchart TD
-    A[Receive admin action request] --> B{Admin role valid?}
-    B -->|No| C[Return 403]
-    B -->|Yes| D[Forward to Startup or Booking or User service]
-    D --> E[Aggregate status for dashboard]
-    E --> F[Return admin response]
+    A[Receive POST /api/pitch-bookings/] --> B[Validate payload]
+    B -->|Invalid| C[Return 400 Bad Request]
+    B -->|Valid| D["Create PitchBooking (status: INITIALIZED)"]
+    D --> E["Call Scheduling Service: PATCH /pitch-slots/{id}/update_status (BOOKED)"]
+
+    E --> F{Slot locked?}
+    F -->|No: 409 Conflict| G["booking.status = FAILED ❌"]
+    G --> H[Return 409 Conflict]
+
+    F -->|Yes| I["Call Meeting Service: POST /meetings/"]
+    I --> J{Meeting created?}
+
+    J -->|Yes| K["booking.status = CONFIRMED ✅"]
+    K --> L[Return 201 Created]
+
+    J -->|No| M[COMPENSATE: Call Scheduling Service to release slot]
+    M --> N["booking.status = FAILED ❌"]
+    N --> O[Return 500 Internal Server Error]
 ```
 
-**User Service:**
+**2. Scheduling Service — Concurrency Control & Compensation:**
+
+This flow highlights how the Scheduling Service ensures strict consistency and prevents race conditions (double-booking) using pessimistic locking, and how it handles a release request when the booking flow needs to be rolled back.
 
 ```mermaid
 flowchart TD
-    A[Receive register or login or user CRUD] --> B{Payload valid?}
-    B -->|No| C[Return 4xx]
-    B -->|Yes| D[Create or verify account in DB]
-    D --> E[Return user profile or auth result]
+    A["Receive PATCH /pitch-slots/{id}/update_status/"] --> B{Validate Request}
+    B -->|Invalid| C[Return 400 Bad Request]
+    B -->|Valid| D[Acquire Pessimistic Lock on Slot record]
+
+    D --> E{Requested status == BOOKED?}
+
+    E -->|Yes| F{Current status == AVAILABLE?}
+    F -->|No| G[Release Lock]
+    G --> H[Return 409 Conflict]
+    F -->|Yes| I[slot.status = BOOKED]
+    I --> J[Release Lock]
+    J --> K[Return 200 OK]
+
+    E -->|No: AVAILABLE - release| L[slot.status = AVAILABLE]
+    L --> M[Release Lock]
+    M --> N[Return 200 OK]
 ```
 
-**Startup Service:**
+**3. Meeting Service — Auto-creation:**
+
+This flow shows how the Meeting Service auto-creates a virtual meeting room when called by the Booking Service, fetching slot timing data from the Scheduling Service before creating the meeting record.
 
 ```mermaid
 flowchart TD
-    A[Receive startup or investor profile request] --> B{Payload and ownership valid?}
-    B -->|No| C[Return 4xx or 403]
-    B -->|Yes| D[Write or read startup and investor data]
-    D --> E[Return profile state]
+    A["Receive POST /meetings/ (booking_id, pitch_slot_id)"] --> B["GET /pitch-slots/{id}/ from Scheduling Service"]
+    B --> C{Response OK?}
+    C -->|Yes| D[Extract start_time and end_time]
+    C -->|No| E[Use fallback: start_time = now + 30 min]
+
+    D --> F["Meeting.create(booking_id, Zoom URL, start_time, end_time, status: ONGOING)"]
+    E --> F
+
+    F --> G{Created?}
+    G -->|Yes| H[Return 201 Created]
+    G -->|No| I[Return 500 Internal Server Error]
 ```
 
-**Booking Service (Task Coordinator):**
-
-```mermaid
-flowchart TD
-    A[Receive pitch request] --> B{Validate request and user context}
-    B -->|Invalid| C[Return 4xx error]
-    B -->|Valid| D[Create PitchRequest and initial Booking]
-    D --> E[Call Scheduling Service or trigger slot workflow]
-    E -->|No slot| F[Create or update Waitlist state]
-    E -->|Slot confirmed| G[Call Meeting Service create meeting]
-    G --> H[Update Booking status]
-    H --> I[Call Notification Service /send]
-    I --> J[Return success response]
-```
-
-**Scheduling Service:**
-
-```mermaid
-flowchart TD
-    A[Receive slot or availability request] --> B{Template or slot valid?}
-    B -->|No| C[Return 4xx]
-    B -->|Yes| D[Create or update availability and slots]
-    D --> E{Booking flow?}
-    E -->|Yes| F[Update slot status to RESERVED]
-    E -->|No| G[Keep slot AVAILABLE]
-    F --> H[Return slot state]
-    G --> H
-```
-
-**Meeting Service:**
-
-```mermaid
-flowchart TD
-    A[Receive meeting create or update request] --> B{Slot and participants valid?}
-    B -->|No| C[Return 4xx]
-    B -->|Yes| D[Create or update meeting record]
-    D --> E[Return meeting details]
-```
-
-**Notification Service (Utility Handler):**
-
-```mermaid
-flowchart TD
-    A[Receive API /send] --> B{Payload valid?}
-    B -->|Invalid| C[Return 4xx]
-    B -->|Valid| D[Create notification record]
-    D --> E[Push realtime message]
-    E --> F[Expose list/read APIs]
-    F --> G[Return success]
-```
-
-**Feedback Service:**
-
-```mermaid
-flowchart TD
-    A[Receive feedback or investment interest] --> B{Payload valid?}
-    B -->|No| C[Return 4xx]
-    B -->|Yes| D[Store feedback or interest]
-    D --> E[Return created resource]
-```
-
-**Matchmaking Service:**
-
-```mermaid
-flowchart TD
-    A[Receive interaction tracking or recommendation query] --> B{Input valid?}
-    B -->|No| C[Return 4xx]
-    B -->|Yes| D[Update interaction data]
-    D --> E[Compute or fetch recommendations]
-    E --> F[Return recommendation list]
-```
-
-**Resource Service:**
-
-```mermaid
-flowchart TD
-    A[Receive resource or reservation request] --> B{Resource available?}
-    B -->|No| C[Return conflict or 404]
-    B -->|Yes| D[Create or update reservation]
-    D --> E[Return reservation state]
-```
-
-**Funding Service:**
-
-```mermaid
-flowchart TD
-    A[Receive payment create or update request] --> B{Payment payload valid?}
-    B -->|No| C[Return 4xx]
-    B -->|Yes| D[Store payment record]
-    D --> E[Return payment status]
-```
-
-**Cross-service End-to-End Execution (Summary):**
-
-```mermaid
-flowchart LR
-    U[User Service] --> S[Startup Service]
-    S --> B[Booking Service]
-    B --> SC[Scheduling Service]
-    SC --> M[Meeting Service]
-    M --> N[Notification Service]
-    N --> F[Feedback Service]
-    F --> MM[Matchmaking Service]
-    M --> R[Resource Service]
-    M --> FU[Funding Service]
-```
+---
