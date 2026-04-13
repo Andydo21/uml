@@ -18,9 +18,9 @@ Describe or diagram the high-level Business Process to be automated.
 
 - **Domain**: Startup Ecosystem / Investor Relations
 - **Business Process**: Startup Pitch Booking and Meeting Scheduling Process
-- **Actors**: Startup (Founder), Investor, Admin
+- **Actors**: Startup (Founder), Investor
 - **Scope**:
-    - **In scope**: submitting a pitch request, reviewing and approving or rejecting the request by an Admin or Investor, booking an available pitch slot, locking the slot to prevent double-booking, and automatically creating a virtual meeting room (Zoom) upon confirmation.
+    - **In scope**: submitting a pitch request, approving or rejecting the request by an Investor, booking an available pitch slot, locking the slot to prevent double-booking, and automatically creating a virtual meeting room (Zoom) upon confirmation.
     - **Out of scope**: Room/slot searching and filtering UI, user profile management, payment processing, and matchmaking logic.
 
 **Process Diagram:**
