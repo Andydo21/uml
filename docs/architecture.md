@@ -24,6 +24,7 @@ Select patterns based on business/technical justifications from your analysis.
 | Event-driven / Message Queue | ✅ Yes | **Apache Kafka** is used as the message broker for all inter-service Saga events on the `pitching_events` topic. Each service has a dedicated consumer group and a Transactional Outbox to guarantee reliable event delivery. |
 | CQRS | ❌ No | Read/write complexity is not high enough to justify separate read and write models in this phase. |
 | Circuit Breaker | ✅ Yes | The **Web BFF** wraps all outgoing HTTP calls with a per-host circuit breaker (threshold: 3 failures, recovery: 20 s). The **Meeting Service** Kafka consumer also applies a circuit breaker when calling Scheduling Service for slot timing data, with a fallback to prevent consumer thread blockage. |
+| Idempotency | ✅ Yes | The **Booking Service** stores every mutating request by its `Idempotency-Key` header in a dedicated `BookingIdempotencyRecord` table. On duplicate requests (same key, same payload hash), the original response is replayed. This allows clients to safely retry without creating duplicate bookings. |
 | Service Registry / Discovery | ❌ No | Docker Compose DNS-based service naming (`user-service`, `booking-service`, etc.) is sufficient for the current deployment scope. |
 
 > Reference: *Microservices Patterns* — Chris Richardson, chapters on decomposition, data management, and communication patterns.

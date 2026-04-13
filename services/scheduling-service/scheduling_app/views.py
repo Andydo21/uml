@@ -2,14 +2,58 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
+import json
+import hashlib
 from django.db import transaction
-from .models import AvailabilityTemplate, PitchSlot, SchedulingOutboxEvent
+from .models import AvailabilityTemplate, PitchSlot, SchedulingOutboxEvent, SchedulingIdempotencyRecord
 from .serializers import (
     AvailabilityTemplateSerializer, 
     PitchSlotSerializer, 
     PitchSlotStatusUpdateSerializer
 )
 
+
+def _request_hash(request):
+    payload = request.data if hasattr(request, 'data') else {}
+    raw_payload = json.dumps(payload, sort_keys=True, default=str)
+    return hashlib.sha256(f'{request.path}:{raw_payload}'.encode('utf-8')).hexdigest()
+
+def _get_idempotency_key(request):
+    return request.headers.get('Idempotency-Key') or request.META.get('HTTP_IDEMPOTENCY_KEY')
+
+def _get_replayed_response(request):
+    idempotency_key = _get_idempotency_key(request)
+    if not idempotency_key:
+        return None
+
+    request_signature = _request_hash(request)
+    record = SchedulingIdempotencyRecord.objects.filter(key=idempotency_key).first()
+    if not record:
+        return None
+
+    if record.request_hash != request_signature:
+        return Response(
+            {'error': 'Idempotency key already used with different payload'},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    return Response(record.response_body, status=record.response_status)
+
+def _store_idempotent_response(request, response):
+    idempotency_key = _get_idempotency_key(request)
+    if not idempotency_key:
+        return
+
+    payload = response.data if isinstance(response.data, (dict, list)) else {'detail': str(response.data)}
+    SchedulingIdempotencyRecord.objects.update_or_create(
+        key=idempotency_key,
+        defaults={
+            'endpoint': request.path,
+            'request_hash': _request_hash(request),
+            'response_status': int(response.status_code),
+            'response_body': payload,
+        },
+    )
 
 def _outbox_payload_with_saga_meta(request, payload):
     if not isinstance(payload, dict):
@@ -18,7 +62,7 @@ def _outbox_payload_with_saga_meta(request, payload):
     enriched_payload = dict(payload)
     saga_id = request.headers.get('X-Saga-Id') or request.META.get('HTTP_X_SAGA_ID')
     correlation_id = request.headers.get('X-Correlation-Id') or request.META.get('HTTP_X_CORRELATION_ID')
-    idempotency_key = request.headers.get('Idempotency-Key') or request.META.get('HTTP_IDEMPOTENCY_KEY')
+    idempotency_key = _get_idempotency_key(request)
     if saga_id:
         enriched_payload['_saga_id'] = saga_id
     if correlation_id:
@@ -32,6 +76,27 @@ class AvailabilityTemplateViewSet(viewsets.ModelViewSet):
     queryset = AvailabilityTemplate.objects.all()
     serializer_class = AvailabilityTemplateSerializer
     permission_classes = [AllowAny]
+
+    def create(self, request, *args, **kwargs):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+        response = super().create(request, *args, **kwargs)
+        _store_idempotent_response(request, response)
+        return response
+
+    def update(self, request, *args, **kwargs):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+        response = super().update(request, *args, **kwargs)
+        _store_idempotent_response(request, response)
+        return response
+
+    def destroy(self, request, *args, **kwargs):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+        response = super().destroy(request, *args, **kwargs)
+        _store_idempotent_response(request, response)
+        return response
 
     def perform_create(self, serializer):
         with transaction.atomic():
@@ -72,6 +137,27 @@ class PitchSlotViewSet(viewsets.ModelViewSet):
     queryset = PitchSlot.objects.all()
     serializer_class = PitchSlotSerializer
     permission_classes = [AllowAny]
+
+    def create(self, request, *args, **kwargs):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+        response = super().create(request, *args, **kwargs)
+        _store_idempotent_response(request, response)
+        return response
+
+    def update(self, request, *args, **kwargs):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+        response = super().update(request, *args, **kwargs)
+        _store_idempotent_response(request, response)
+        return response
+
+    def destroy(self, request, *args, **kwargs):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+        response = super().destroy(request, *args, **kwargs)
+        _store_idempotent_response(request, response)
+        return response
 
     def perform_create(self, serializer):
         with transaction.atomic():
@@ -117,6 +203,9 @@ class PitchSlotViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['patch'])
     def update_status(self, request, pk=None):
+        replayed = _get_replayed_response(request)
+        if replayed: return replayed
+
         slot = self.get_object()
         serializer = PitchSlotStatusUpdateSerializer(data=request.data)
         if serializer.is_valid():
@@ -127,8 +216,12 @@ class PitchSlotViewSet(viewsets.ModelViewSet):
                     event_type='pitch_slot_status_updated',
                     payload=_outbox_payload_with_saga_meta(request, PitchSlotSerializer(slot).data),
                 )
-            return Response({'success': True, 'status': slot.status})
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            response = Response({'success': True, 'status': slot.status})
+            _store_idempotent_response(request, response)
+            return response
+        response = Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        _store_idempotent_response(request, response)
+        return response
 
     @action(detail=False, methods=['get'])
     def stats(self, request):
