@@ -14,9 +14,9 @@
 
 | Name | Student ID | Role | Contribution |
 |------|------------|------|-------------|
-| Đỗ Đăng An | N/A | Nhóm trưởng / Team Leader | Phát triển **Booking Service**, tích hợp hệ thống Kafka Saga và Idempotency |
-| Phạm Thành Hùng | B22DCAT139 | Thành viên | Phát triển **Scheduling Service**, hiện thực cơ chế Lock Concurrency và Compensation |
-| Phan An | N/A | Thành viên | Phát triển **Meeting Service**, tích hợp auto-create và Circuit Breaker |
+| Đỗ Đăng An | N/A | Nhóm trưởng / Team Leader | Phát triển **Booking Service**, triển khai **Kafka Saga, Transactional Outbox, và Idempotency** |
+| Phạm Thành Hùng | B22DCAT139 | Thành viên | Phát triển **Scheduling Service**, triển khai **Kafka Saga, Transactional Outbox, và Idempotency** |
+| Phan An | N/A | Thành viên | Phát triển **Meeting Service**, triển khai **Kafka Saga, Transactional Outbox, và Idempotency** |
 
 ---
 
