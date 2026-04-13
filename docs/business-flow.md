@@ -1,74 +1,53 @@
-# Tài liệu Mô tả Luồng Nghiệp Vụ - Startup Pitch Booking
+# Luồng Nghiệp Vụ - Nền tảng Startup Pitch Booking
 
-Tài liệu này mô tả chi tiết bằng văn bản về luồng nghiệp vụ "Đặt lịch Pitching" (Startup Pitch Booking) xuyên suốt các microservices trong hệ thống. Luồng được thiết kế dựa trên pattern **Choreography Saga**, kết hợp **Transactional Outbox**, **Idempotency** và **Circuit Breaker** để đảm bảo tính nhất quán (Consistency) và chống chịu lỗi (Resilience).
-
----
-
-## 1. Các thành phần tham gia (Actors & Services)
-
-*   **Người dùng (Roles):**
-    *   **Startup (Founder):** Người gửi yêu cầu pitching và đặt lịch.
-    *   **Investor:** Người mở các khung giờ trống (Pitch Slot) để Startup đặt lịch.
-*   **Microservices tham gia:**
-    *   **Booking Service:** Khởi tạo yêu cầu đặt lịch, là nơi bắt đầu Saga và ghi nhận kết quả cuối cùng.
-    *   **Scheduling Service:** Quản lý lịch trống của Investor, xử lý khóa (lock) slot chống double-booking.
-    *   **Meeting Service:** Tự động tạo link họp trực tuyến (Zoom/Meet) sau khi lịch được chốt.
+Document này mô tả chi tiết quá trình tương tác của người dùng trên nền tảng kết nối Startup và Nhà đầu tư (Investor). Luồng nghiệp vụ tập trung vào việc tạo cơ hội trình bày (pitching) và theo dõi quá trình này từ đầu đến cuối.
 
 ---
 
-## 2. Chi tiết luồng nghiệp vụ (Step-by-Step)
+## 1. Các Vai Trò (Actors)
 
-### Bước 1: Chuẩn bị & Nhập liệu
-Trước khi luồng đặt phòng thực sự diễn ra, các tiền đề sau phải được thỏa mãn:
-1.  **Investor tạo lịch trống:** Thông qua Scheduling Service, Investor tạo một `PitchSlot` với trạng thái là `AVAILABLE`.
-2.  **Startup nộp đơn & được duyệt:** Thông qua Booking Service, Startup nộp đơn xin pitch (`PitchRequest`). Admin hoặc Investor sẽ duyệt đơn này (`APPROVED`).
-
-### Bước 2: Bắt đầu Đặt lịch (Saga Initiation - Booking Service)
-Khi Startup chọn một phương án thời gian và nhấn "Đặt lịch":
-1.  **Gửi Request:** Client gửi request đặt lịch đến Booking Service với `Idempotency-Key` ở header để tránh bị double-click tạo ra 2 booking trùng lặp.
-2.  **Kiểm tra Idempotency:** Booking Service tra cứu `IdempotencyRecord`. Nếu request đã từng xử lý, nó sẽ trả về kết quả cũ ngay lập tức mà không làm gì thêm.
-3.  **Lưu Database & Outbox:** Booking Service tạo một bản ghi `PitchBooking` với trạng thái `INITIALIZED`. Cùng trong một *Database Transaction*, nó lưu một sự kiện `pitch_booking_initiated` vào bảng `OutboxEvent`.
-4.  **Bắn Event Kafka:** Outbox Processor (chạy ngầm) đọc bảng Outbox và publish event `pitch_booking_initiated` lên topic Kafka `pitching_events`, sau đó xóa/đánh dấu outbox là đã xử lý.
-
-### Bước 3: Đảm bảo độc quyền (Concurrency Control - Scheduling Service)
-Ngay khi có booking mới, Scheduling Service cần khóa (lock) cái slot thời gian đó lại:
-1.  **Nhận Event:** Kafka Consumer của Scheduling Service nhận được message `pitch_booking_initiated`.
-2.  **Khóa Slot chặn race-condition:** Thực thi lệnh `SELECT FOR UPDATE` trên cơ sở dữ liệu đối với `PitchSlot` đó. Điều này đảm bảo nếu có 2 Startup cùng lúc đặt 1 slot, chỉ 1 người được đi tiếp, người kia sẽ bị block chờ.
-3.  **Kiểm tra trạng thái:**
-    *   **Trường hợp Thành công (Slot = AVAILABLE):** Cập nhật trạng thái slot thành `BOOKED`. Lưu sự kiện `slot_confirmed` vào Outbox và đẩy lên Kafka.
-    *   **Trường hợp Thất bại (Slot đã bị người khác đặt):** Không làm gì với slot, lưu sự kiện `slot_failed` vào Outbox và đẩy lên Kafka.
-
-### Bước 4: Tạo phòng trực tuyến (Auto-Creation - Meeting Service)
-Chỉ diễn ra nếu Scheduling Service đã "khóa" slot thành công (nhận event `slot_confirmed`):
-1.  **Nhận Event:** Kafka Consumer của Meeting Service nhận message `slot_confirmed`.
-2.  **Gọi API lấy giờ (Circuit Breaker):** Meeting Service cần biết "Mấy giờ họp?" nên gọi HTTP GET sang Scheduling Service. Lời gọi này được bảo vệ bởi *Circuit Breaker*. Nếu Scheduling Service bị sập, Circuit Breaker sẽ bật mở, ngắt kết nối và dùng "thời gian dự phòng" (ví dụ: lấy giờ hiện tại + 30 phút) để Consumer Kafka không bị treo.
-3.  **Tạo Meeting:** Dựa vào thời gian đã có, Meeting Service lưu một bản ghi `Meeting` (với link Zoom ảo).
-4.  **Phản hồi:**
-    *   **Thành công:** Lưu event `meeting_auto_created` vào Outbox, sau đó publish lên Kafka.
-    *   **Thất bại (Lỗi DB, v.v.):** Lưu event `meeting_failed` vào Outbox, publish lên Kafka.
-
-### Bước 5: Chốt hạ hoặc Hoàn tác (Saga Finalization or Compensation)
-
-Dựa vào các kết quả trả về từ Scheduling và Meeting, hệ thống sẽ đưa ra quyết định cuối cùng:
-
-*   **Nhánh Thành Công (Happy Path):**
-    *   Booking Service nhận được event `meeting_auto_created`.
-    *   Nó cập nhật trạng thái của `PitchBooking` từ `INITIALIZED` thành `CONFIRMED`. Giao dịch hoàn tất rực rỡ!
-
-*   **Nhánh Thất bại do hết chỗ (Rollback Path 1):**
-    *   Booking Service nhận event `slot_failed` từ Scheduling Service.
-    *   Nó cập nhật trạng thái `PitchBooking` về `FAILED`. Các bên dừng lại.
-
-*   **Nhánh Thất bại do lỗi Meeting Service (Rollback Path 2):**
-    *   Cả Booking Service và Scheduling Service đều nhận event `meeting_failed` từ Kafka.
-    *   **Scheduling Service (Compensate):** Chạy lệnh hoàn tác, đổi trạng thái Slot từ `BOOKED` trả ngược lại thành `AVAILABLE` (Release inventory).
-    *   **Booking Service:** Cập nhật trạng thái của `PitchBooking` về `FAILED`.
+Hệ thống cung cấp dịch vụ cho 3 nhóm người dùng chính:
+1. **Startup (Người sáng lập - Founder):** Các công ty khởi nghiệp có nhu cầu huy động vốn, tìm kiếm cố vấn, và muốn đặt lịch trình bày ý tưởng (pitch) với nhà đầu tư.
+2. **Nhà đầu tư (Investor):** Các cá nhân, quỹ đầu tư thiên thần, quỹ mạo hiểm muốn tìm kiếm các startup tiềm năng và sắp xếp các buổi nghe thuyết trình.
+3. **Quản trị viên (Admin):** Người điều hành nền tảng, quản lý người dùng, duyệt hồ sơ startup để đảm bảo chất lượng.
 
 ---
 
-## 3. Tổng kết các giải pháp kỹ thuật đã áp dụng trong luồng:
+## 2. Luồng Nghiệp Vụ Cốt Lõi (End-to-End Business Flow)
 
-Trong luồng bằng chữ này, bạn có thể thấy 3 vấn đề kỹ thuật lớn đã được giải quyết:
-1.  **Idempotency:** 100% các request cập nhật (đặc biệt là tạo Booking) đều an toàn. Dù user spam nút "Submit", mạng bị chập chờn gửi 5 cái request giống hệt nhau, hệ thống chỉ nhận 1 cái, 4 cái kia replay kết quả lấy từ database (Idempotency Records).
-2.  **Saga - Transactional Outbox:** Đảm bảo "Viết vào DB xong là chắc chắn bắn Kafka thành công chứ không bị mất tin nhắn giữa chừng". Ghi DB và ghi bảng Outbox trong cùng 1 Transaction nguyên tử (`transaction.atomic()`).
-3.  **Choreography Saga:** Booking không nắm quyền ra lệnh. Booking chỉ "loa loa" lên Kafka. Scheduling nghe thấy thì tự làm việc của mình rồi "loa loa" tiếp. Việc này giúp các service cực kỳ độc lập, sập 1 con cũng không kéo sập toàn hệ thống. Mọi lỗi đều có tin nhắn "báo lỗi" (`_failed`) để các bên liên quan tự biết đường rollback (nhả lock slot).
+Quá trình từ lúc có ý tưởng đến lúc kết thúc buổi pitching trải qua 5 giai đoạn chính:
+
+### Giai đoạn 1: Gia nhập và Chuẩn bị Hồ Sơ
+1. **Đăng ký / Đăng nhập:** Hệ thống xử lý đăng ký tài khoản mới và cấp quyền dựa trên loại người dùng (Startup hoặc Investor).
+2. **Investor đăng ký khung giờ (Availability):** Các nhà đầu tư truy cập hệ thống để công bố các khoảng thời gian họ rảnh trong tuần/tháng (ví dụ: Thứ 3 hàng tuần từ 9h-11h). Hệ thống sẽ chia nhỏ lịch này thành các "Khung giờ trống" (Pitch Slots) sẵn sàng cho việc đặt lịch.
+
+### Giai đoạn 2: Nộp Đơn Xin Pitching (Pitch Request)
+1. **Startup nộp đơn:** Founder của Startup chọn một Nhà đầu tư/Chương trình và nộp đơn xin pitching. Đơn này bao gồm thông tin chi tiết về ý tưởng, sản phẩm, và file tài liệu thuyết trình (Pitch Deck).
+2. **Hệ thống ghi nhận:** Đơn được đưa vào trạng thái **"Chờ Duyệt - REGISTERED"**.
+3. **Kiểm duyệt (Review):** Admin hệ thống hoặc chính Nhà đầu tư sẽ đọc hồ sơ. Dựa vào chất lượng của Pitch Deck, họ quyết định **"Chấp nhận - APPROVED"** hoặc **"Từ chối - REJECTED"**.
+
+### Giai đoạn 3: Đặt Lịch & Chốt Thời Gian (Scheduling)
+Ngay khi đơn xin pitching được chuyển sang trạng thái APPROVED, Startup được cấp quyền đặt lịch:
+1. **Chọn khung giờ:** Startup sẽ nhìn thấy danh sách các Khung giờ trống (Pitch Slots) của Nhà đầu tư. Startup chỉ định một khung giờ phù hợp nhất.
+2. **Chặn trùng lịch (Anti-Double Booking):** Hệ thống lập tức "giữ chỗ" để đảm bảo không có Startup thứ 2 nào có thể đặt vào chung khung giờ này.
+3. **Tạo Phòng Họp Trực Tuyến:** Sau khi "giữ chỗ" thành công, hệ thống tự động sinh ra một phòng họp trực tuyến (VD: Zoom Meeting URL) theo đúng lịch trình đó.
+4. **Xác nhận (Confirmation):** Thời gian và phòng họp được chốt (CONFIRMED). Toàn bộ lời mời, đường link cuộc họp, tài liệu sẽ được thông báo đến email của cả Founder và Investor.
+
+*(Lưu ý: Nếu trong quá trình hệ thống đang giữ chỗ mà phát sinh lỗi hoặc khung giờ bị nhà đầu tư hủy đột xuất, hệ thống sẽ tự động hoàn tác và báo lỗi cho Startup chọn giờ khác).*
+
+### Giai đoạn 4: Diễn ra Buổi Pitching
+1. **Tham gia họp:** Startup và Investor sử dụng link họp trực tuyến được cung cấp để tham gia.
+2. **Cập nhật trạng thái:** Sau khi thời gian họp kết thúc, buổi pitching được đánh dấu là "Đã hoàn thành".
+
+### Giai đoạn 5: Hậu Pitching (Phản hồi & Cấp Vốn)
+Sau khi hai bên gặp mặt, có 3 quy trình vệ tinh diễn ra:
+1. **Phản hồi (Feedback):** Nhà đầu tư để lại nhận xét, chấm điểm và góp ý chi tiết cho Startup về ý tưởng, tiềm năng thị trường, khả năng thực thi.
+2. **Kết nối Nguồn lực (Resource & Matchmaking):** Dựa vào đánh giá, nền tảng có thể gợi ý thêm các khóa huấn luyện (Resource đồ án môn) hoặc kết nối Startup với các Partner khác phù hợp hơn.
+3. **Đầu tư (Funding):** Nếu Investor quyết định mở hầu bao, một hồ sơ Funding Request sẽ được tạo và lưu trữ trên hệ thống để bắt đầu quá trình thẩm định sâu hơn (Due Diligence).
+
+---
+
+## 3. Các Xử Lý Phụ Trợ (Alternative Flows)
+
+*   **Hủy lịch hẹn tự nguyện:** Nếu vì lý do bất khả kháng, Startup hoặc Investor chủ động Hủy (Cancel) lịch hẹn, hệ thống sẽ giải phóng khung giờ đó thành "Trống" trở lại để người khác có cơ hội đặt, đồng thời gửi thông báo xin lỗi/cập nhật đến đối tác.
+*   **Danh sách chờ (Waitlist):** Nếu Investor đã kín toàn bộ lịch, Startup được duyệt có thể đăng ký vào danh sách chờ. Khi có Startup khác hủy lịch, người trong Waitlist sẽ được thông báo ngay lập tức.
