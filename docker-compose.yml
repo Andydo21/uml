@@ -88,14 +88,9 @@ services:
       - DB_HOST=postgres
       - REDIS_HOST=redis
       - USER_SERVICE_URL=http://user-service:4001
-      - STARTUP_SERVICE_URL=http://startup-service:4002
       - SCHEDULING_SERVICE_URL=http://scheduling-service:4008
       - BOOKING_SERVICE_URL=http://booking-service:4009
       - MEETING_SERVICE_URL=http://meeting-service:4010
-      - FEEDBACK_SERVICE_URL=http://feedback-service:4011
-      - FUNDING_SERVICE_URL=http://funding-service:4004
-      - RESOURCE_SERVICE_URL=http://resource-service:4005
-      - MATCHMAKING_SERVICE_URL=http://matchmaking-service:4006
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
 
     deploy:
@@ -107,33 +102,6 @@ services:
         condition: service_healthy
     volumes:
       - ./bff/web-bff:/app
-
-  # Admin BFF
-  admin-bff:
-    build: ./bff/admin-bff
-    ports:
-      - "3002:3002"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - USER_SERVICE_URL=http://user-service:4001
-      - STARTUP_SERVICE_URL=http://startup-service:4002
-      - SCHEDULING_SERVICE_URL=http://scheduling-service:4008
-      - BOOKING_SERVICE_URL=http://booking-service:4009
-      - MEETING_SERVICE_URL=http://meeting-service:4010
-      - FEEDBACK_SERVICE_URL=http://feedback-service:4011
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./bff/admin-bff:/app
 
   # User Service
   user-service:
@@ -155,27 +123,6 @@ services:
         condition: service_healthy
     volumes:
       - ./services/user-service:/app
-
-  # Startup Service
-  startup-service:
-    build: ./services/startup-service
-    ports:
-      - "4002:4002"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./services/startup-service:/app
 
   # Pitching Service
   scheduling-service:
@@ -241,114 +188,6 @@ services:
     volumes:
       - ./services/meeting-service:/app
 
-  feedback-service:
-    build: ./services/feedback-service
-    ports:
-      - "4011:4011"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - REDIS_HOST=redis
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./services/feedback-service:/app
-
-  # Funding Service
-  funding-service:
-    build: ./services/funding-service
-    ports:
-      - "4004:4004"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./services/funding-service:/app
-
-  # Resource Service
-  resource-service:
-    build: ./services/resource-service
-    ports:
-      - "4005:4005"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./services/resource-service:/app
-
-  # Matchmaking Service
-  matchmaking-service:
-    build: ./services/matchmaking-service
-    ports:
-      - "4006:4006"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./services/matchmaking-service:/app
-
-  # Notification Service
-  notification-service:
-    build: ./services/notification-service
-    ports:
-      - "4007:4007"
-    environment:
-      - DEBUG=True
-      - DB_NAME=microservices
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=postgres
-      - REDIS_HOST=redis
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ./services/notification-service:/app
-
   # Apache APISIX Gateway
   apisix:
     image: apache/apisix:3.9.0-debian
@@ -362,8 +201,6 @@ services:
       etcd:
         condition: service_healthy
       web-bff:
-        condition: service_started
-      admin-bff:
         condition: service_started
       frontend-service:
         condition: service_started

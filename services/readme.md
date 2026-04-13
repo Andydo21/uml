@@ -3,6 +3,12 @@
 ## Overview
 This folder contains all backend domain microservices. Each service is independently deployable and owns its own data model.
 
+Default runtime in docker-compose.yml is reduced to the core process:
+- user-service
+- booking-service
+- scheduling-service
+- meeting-service
+
 ## Services
 - booking-service: pitch request and booking orchestration
 - feedback-service: reviews and investment-interest records

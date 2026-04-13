@@ -95,14 +95,9 @@ requests = CircuitBreakerRequests(requests)
 
 # Microservice URLs
 USER_SERVICE = config('USER_SERVICE_URL', default='http://user-service:4001')
-STARTUP_SERVICE = config('STARTUP_SERVICE_URL', default='http://startup-service:4002')
 SCHEDULING_SERVICE = config('SCHEDULING_SERVICE_URL', default='http://scheduling-service:4008')
 BOOKING_SERVICE = config('BOOKING_SERVICE_URL', default='http://booking-service:4009')
 MEETING_SERVICE = config('MEETING_SERVICE_URL', default='http://meeting-service:4010')
-FEEDBACK_SERVICE = config('FEEDBACK_SERVICE_URL', default='http://feedback-service:4011')
-FUNDING_SERVICE = config('FUNDING_SERVICE_URL', default='http://funding-service:4004')
-RESOURCE_SERVICE = config('RESOURCE_SERVICE_URL', default='http://resource-service:4005')
-NOTIFICATION_SERVICE = config('NOTIFICATION_SERVICE_URL', default='http://notification-service:4007')
 
 
 @api_view(['GET'])
@@ -127,35 +122,42 @@ def role_required(allowed_roles):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def home_page(request):
-    """Aggregate homepage data"""
+    """Aggregate core booking flow data for the web dashboard."""
     try:
-        startups_res = requests.get(
-            f'{STARTUP_SERVICE}/startups/',
+        pitch_res = requests.get(
+            f'{BOOKING_SERVICE}/api/pitch-requests/',
             headers={'Accept': 'application/json'},
             timeout=5,
         )
-        startups = startups_res.json() if startups_res.status_code == 200 else []
+        slot_res = requests.get(
+            f'{SCHEDULING_SERVICE}/pitch-slots/',
+            headers={'Accept': 'application/json'},
+            timeout=5,
+        )
+        meeting_res = requests.get(
+            f'{MEETING_SERVICE}/meetings/',
+            headers={'Accept': 'application/json'},
+            timeout=5,
+        )
 
-        # Handle paginated response
-        if isinstance(startups, dict) and 'results' in startups:
-            startups = startups['results']
+        pitch_data = pitch_res.json() if pitch_res.status_code == 200 else []
+        slots_data = slot_res.json() if slot_res.status_code == 200 else []
+        meetings_data = meeting_res.json() if meeting_res.status_code == 200 else []
 
-        # Extract unique categories from startup data
-        seen = set()
-        categories = []
-        for s in startups:
-            cat = s.get('industry') or s.get('category_name')
-            if cat and cat not in seen:
-                seen.add(cat)
-                categories.append({'id': cat, 'name': cat})
+        if isinstance(pitch_data, dict) and 'results' in pitch_data:
+            pitch_data = pitch_data['results']
+        if isinstance(slots_data, dict) and 'results' in slots_data:
+            slots_data = slots_data['results']
+        if isinstance(meetings_data, dict) and 'results' in meetings_data:
+            meetings_data = meetings_data['results']
 
         return Response({
             'success': True,
             'data': {
-                'featuredStartups': startups,
-                'categories': categories,
+                'pitchRequests': pitch_data,
+                'pitchSlots': slots_data,
+                'meetings': meetings_data,
             },
-            'featured_startups': startups,
         })
     except Exception as e:
         return Response({'success': False, 'error': str(e)}, status=500)
@@ -186,38 +188,6 @@ def register(request):
             return Response({'success': False, 'message': res.text}, status=res.status_code)
     except Exception as e:
         return Response({'success': False, 'message': str(e)}, status=500)
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def startup_detail(request, startup_id):
-    """Proxy startup detail request"""
-    try:
-        res = requests.get(f'{STARTUP_SERVICE}/startups/{startup_id}/', timeout=5)
-        return Response(res.json(), status=res.status_code)
-    except Exception as e: return Response({'error': str(e)}, status=500)
-
-@api_view(['POST'])
-@permission_classes([AllowAny])
-@role_required(['admin'])
-def approve_startup(request, startup_id):
-    try:
-        res = requests.post(f'{STARTUP_SERVICE}/startups/{startup_id}/approve/', timeout=5)
-        return Response(res.json(), status=res.status_code)
-    except Exception as e: return Response({'error': str(e)}, status=500)
-
-@api_view(['POST'])
-@permission_classes([AllowAny])
-@role_required(['admin'])
-def reject_startup(request, startup_id):
-    try:
-        res = requests.post(f'{STARTUP_SERVICE}/startups/{startup_id}/reject/', timeout=5)
-        return Response(res.json(), status=res.status_code)
-    except Exception as e: return Response({'error': str(e)}, status=500)
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def investor_profile(request):
-    return Response({'message': 'Investor profile proxy - Not implemented'}, status=200)
 
 @api_view(['POST'])
 @role_required(['startup', 'admin', 'investor', 'user']) # Allow any authenticated role for now, or just require token
@@ -348,70 +318,3 @@ def list_meetings(request):
     except Exception as e:
         return Response({'error': str(e)}, status=500)
 
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def submit_feedback(request):
-    try:
-        payload = dict(request.data) if hasattr(request.data, 'items') else {}
-
-        # Frontend currently sends "booking"; normalize to backend schema "booking_id".
-        if 'booking_id' not in payload and 'booking' in payload:
-            payload['booking_id'] = payload.pop('booking')
-
-        # Fallback to gateway identity when investor_id is not explicitly provided.
-        if not payload.get('investor_id'):
-            investor_id = request.META.get('HTTP_X_USER_ID')
-            if investor_id:
-                payload['investor_id'] = investor_id
-
-        if not payload.get('booking_id'):
-            return Response({'error': 'booking_id is required'}, status=400)
-        if not payload.get('investor_id'):
-            return Response({'error': 'investor_id is required'}, status=400)
-
-        res = requests.post(
-            f'{FEEDBACK_SERVICE}/feedbacks/',
-            headers={'Accept': 'application/json'},
-            json=payload,
-            timeout=5,
-        )
-
-        try:
-            body = res.json()
-        except ValueError:
-            body = {
-                'error': 'Invalid upstream response from feedback-service',
-                'upstream_status': res.status_code,
-                'upstream_body': res.text[:500],
-            }
-            return Response(body, status=502)
-
-        return Response(body, status=res.status_code)
-    except Exception as e:
-        return Response({'error': str(e)}, status=500)
-
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def list_feedbacks(request):
-    try:
-        res = requests.get(
-            f'{FEEDBACK_SERVICE}/feedbacks/',
-            headers={'Accept': 'application/json'},
-            params=request.GET,
-            timeout=5,
-        )
-
-        try:
-            body = res.json()
-        except ValueError:
-            body = {
-                'error': 'Invalid upstream response from feedback-service',
-                'upstream_status': res.status_code,
-                'upstream_body': res.text[:500],
-            }
-            return Response(body, status=502)
-
-        return Response(body, status=res.status_code)
-    except Exception as e:
-        return Response({'error': str(e)}, status=500)

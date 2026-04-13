@@ -3,7 +3,7 @@ info:
   title: Web BFF API
   description: |
     API specification for Web Backend-for-Frontend (port 3001).
-    Aggregates user-facing APIs for the Founder/Investor web application.
+    Aggregates user-facing APIs for the core pitch booking process.
   version: 1.0.0
 servers:
   - url: http://localhost:3001
@@ -32,56 +32,6 @@ paths:
       responses:
         '201':
           description: User registered successfully
-
-  # --- Startup ---
-  /startups/{startup_id}:
-    get:
-      summary: Get startup detail
-      operationId: startupDetail
-      parameters:
-        - name: startup_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Startup details
-  /startups/{startup_id}/approve:
-    post:
-      summary: Approve a startup (founder-side)
-      operationId: approveStartup
-      parameters:
-        - name: startup_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Startup approved
-  /startups/{startup_id}/reject:
-    post:
-      summary: Reject a startup (founder-side)
-      operationId: rejectStartup
-      parameters:
-        - name: startup_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Startup rejected
-
-  # --- Investor ---
-  /investor/profile:
-    get:
-      summary: Get investor profile
-      operationId: investorProfile
-      responses:
-        '200':
-          description: Investor profile data
 
   # --- Pitching ---
   /pitch/submit:
@@ -156,20 +106,5 @@ paths:
         '200':
           description: A list of meetings
 
-  # --- Feedback ---
-  /feedback/submit:
-    post:
-      summary: Submit feedback
-      operationId: submitFeedback
-      responses:
-        '201':
-          description: Feedback submitted
-  /feedbacks:
-    get:
-      summary: List feedbacks
-      operationId: listFeedbacks
-      responses:
-        '200':
-          description: A list of feedbacks
 components:
   schemas: {}

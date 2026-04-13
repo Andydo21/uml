@@ -19,7 +19,7 @@ echo.
 echo [2/4] Running migrations for all services...
 echo.
 
-set SERVICES=user-service startup-service scheduling-service booking-service meeting-service feedback-service funding-service resource-service matchmaking-service notification-service
+set SERVICES=user-service scheduling-service booking-service meeting-service
 
 for %%s in (%SERVICES%) do (
     echo - %%s...

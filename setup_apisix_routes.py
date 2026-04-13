@@ -52,20 +52,12 @@ if __name__ == "__main__":
     # consumer/key/secret system which is incompatible with Django simplejwt tokens.
     # Auth is handled by the BFF reading the Authorization header from the frontend.
     create_route("1", "/web/*", {"web-bff:3001": 1}, "Web-BFF", use_jwt=False)
-    
-    create_route("2", "/admin/*", {"admin-bff:3002": 1}, "Admin-BFF", use_jwt=False)
-    
+
     # Route for UI / Auth (Frontend Service)
-    create_route("3", "/ui/*", {"frontend-service:3000": 1}, "Frontend-UI-Service")
-    
-    # Route for Notifications (REST API)
-    create_route("4", "/api/notifications/*", {"notification-service:4007": 1}, "Notification-Service-API")
-    
-    # Route for Notifications (WebSockets)
-    create_route("5", "/ws/notifications/*", {"notification-service:4007": 1}, "Notification-Service-WS", enable_websocket=True)
+    create_route("2", "/ui/*", {"frontend-service:3000": 1}, "Frontend-UI-Service")
     
     # Route for Health Check
-    url = f"{APISIX_ADMIN_URL}/routes/6"
+    url = f"{APISIX_ADMIN_URL}/routes/5"
     data = {
         "name": "Health-Check",
         "uri": "/health",
