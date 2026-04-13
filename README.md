@@ -14,9 +14,9 @@
 
 | Name | Student ID | Role | Contribution |
 |------|------------|------|-------------|
-| Phan Hoàng An | N/A | Backend Lead | Thiết kế domain service cốt lõi, chuẩn hóa API và health endpoints |
-| Đỗ Đăng An | N/A | Platform & Integration Engineer | Tích hợp APISIX routing, Docker Compose, BFF-service orchestration |
-| Phạm Thành Hùng | B22DCAT139 | Backend Engineer & Documentation | Triển khai business flow booking/meeting/feedback và hoàn thiện tài liệu kiến trúc |
+| Đỗ Đăng An | N/A | Nhóm trưởng / Team Leader | Phát triển **Booking Service**, tích hợp hệ thống Kafka Saga và Idempotency |
+| Phạm Thành Hùng | B22DCAT139 | Thành viên | Phát triển **Scheduling Service**, hiện thực cơ chế Lock Concurrency và Compensation |
+| Phan An | N/A | Thành viên | Phát triển **Meeting Service**, tích hợp auto-create và Circuit Breaker |
 
 ---
 
@@ -92,18 +92,11 @@ curl http://localhost/ui/
 
 ## API Documentation
 
-- [Admin BFF API](docs/api-specs/admin-bff.yaml)
 - [Web BFF API](docs/api-specs/web-bff.yaml)
 - [User Service API](docs/api-specs/user-service.yaml)
-- [Startup Service API](docs/api-specs/startup-service.yaml)
 - [Booking Service API](docs/api-specs/booking-service.yaml)
 - [Scheduling Service API](docs/api-specs/scheduling-service.yaml)
 - [Meeting Service API](docs/api-specs/meeting-service.yaml)
-- [Notification Service API](docs/api-specs/notification-service.yaml)
-- [Feedback Service API](docs/api-specs/feedback-service.yaml)
-- [Funding Service API](docs/api-specs/funding-service.yaml)
-- [Resource Service API](docs/api-specs/resource-service.yaml)
-- [Matchmaking Service API](docs/api-specs/matchmaking-service.yaml)
 
 ---
 
