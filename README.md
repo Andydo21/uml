@@ -82,6 +82,82 @@ graph LR
 
 ---
 
+## Class Diagram
+
+```mermaid
+classDiagram
+    class User {
+        +int id
+        +String username
+        +String password
+        +String fullName
+        +String role
+        +String status
+        +login()
+    }
+
+    class Hotel {
+        +int id
+        +String name
+        +String address
+        +String hotline
+        +String status
+    }
+
+    class Room {
+        +int id
+        +String name
+        +String type
+        +float price
+        +String status
+    }
+
+    class Client {
+        +int id
+        +String fullName
+        +String idCard
+        +String phoneNumber
+    }
+
+    class Booking {
+        +int id
+        +Date bookDate
+        +Date checkinDate
+        +Date checkoutDate
+        +float deposit
+        +String status
+    }
+
+    class BookedRoom {
+        +float actualPrice
+        +Date actualCheckin
+        +Date actualCheckout
+    }
+
+    class Bill {
+        +int id
+        +Date paymentDate
+        +float totalAmount
+        +String paymentMethod
+    }
+
+    class Service {
+        +int id
+        +String name
+        +float price
+    }
+
+    Hotel "1" *-- "*" Room : composition
+    Client "1" o-- "*" Booking : aggregation
+    Booking "1" -- "*" BookedRoom : association
+    Room "1" -- "*" BookedRoom : association
+    Booking "1" o-- "*" Bill : aggregation
+    User "1" -- "*" Bill : association
+    BookedRoom "*" -- "*" Service : association
+```
+
+---
+
 ## Getting Started
 
 ```bash
