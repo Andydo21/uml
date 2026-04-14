@@ -32,3 +32,10 @@ Handles user registration/login and user profile CRUD.
 - python manage.py runserver 0.0.0.0:4001
 - python manage.py run_outbox_processor
 - python manage.py run_kafka_consumer
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+

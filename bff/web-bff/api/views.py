@@ -98,6 +98,9 @@ USER_SERVICE = config('USER_SERVICE_URL', default='http://user-service:4001')
 SCHEDULING_SERVICE = config('SCHEDULING_SERVICE_URL', default='http://scheduling-service:4008')
 BOOKING_SERVICE = config('BOOKING_SERVICE_URL', default='http://booking-service:4009')
 MEETING_SERVICE = config('MEETING_SERVICE_URL', default='http://meeting-service:4010')
+STARTUP_SERVICE = config('STARTUP_SERVICE_URL', default='http://startup-service:4002')
+FEEDBACK_SERVICE = config('FEEDBACK_SERVICE_URL', default='http://feedback-service:4011')
+FUNDING_SERVICE = config('FUNDING_SERVICE_URL', default='http://funding-service:4004')
 
 
 @api_view(['GET'])
@@ -315,6 +318,90 @@ def list_meetings(request):
             return Response(payload, status=502)
 
         return Response(payload, status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def list_startups(request):
+    try:
+        res = requests.get(f'{STARTUP_SERVICE}/startups/', params=request.query_params, timeout=5)
+        return Response(res.json(), status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def startup_detail(request, startup_id):
+    try:
+        res = requests.get(f'{STARTUP_SERVICE}/startups/{startup_id}/', timeout=5)
+        return Response(res.json(), status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([AllowAny])
+def startup_reviews(request, startup_id):
+    try:
+        if request.method == 'GET':
+            res = requests.get(f'{STARTUP_SERVICE}/startups/{startup_id}/reviews/', timeout=5)
+            return Response(res.json(), status=res.status_code)
+
+        payload = dict(request.data)
+        payload.setdefault('startup_id', startup_id)
+        res = requests.post(f'{FEEDBACK_SERVICE}/feedbacks/', json=payload, timeout=5)
+        return Response(res.json(), status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def list_feedbacks(request):
+    try:
+        res = requests.get(f'{FEEDBACK_SERVICE}/feedbacks/', params=request.query_params, timeout=5)
+        return Response(res.json(), status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def submit_feedback(request):
+    try:
+        res = requests.post(f'{FEEDBACK_SERVICE}/feedbacks/', json=request.data, timeout=5)
+        return Response(res.json(), status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([AllowAny])
+def availability_templates(request):
+    try:
+        if request.method == 'GET':
+            res = requests.get(
+                f'{SCHEDULING_SERVICE}/availability-templates/',
+                params=request.query_params,
+                timeout=5,
+            )
+            return Response(res.json(), status=res.status_code)
+
+        res = requests.post(f'{SCHEDULING_SERVICE}/availability-templates/', json=request.data, timeout=5)
+        return Response(res.json(), status=res.status_code)
+    except Exception as e:
+        return Response({'error': str(e)}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def list_orders(request):
+    try:
+        res = requests.get(f'{FUNDING_SERVICE}/payments/', params=request.query_params, timeout=5)
+        return Response(res.json(), status=res.status_code)
     except Exception as e:
         return Response({'error': str(e)}, status=500)
 

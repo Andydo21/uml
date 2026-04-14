@@ -20,7 +20,7 @@ Handles payment creation, processing simulation, refund, and stats.
 - GET /payments/stats/
 
 ### Health
-- GET /health/ (view exists; expose through urls when needed)
+- GET /health/
 
 ## Reliability Notes
 - Idempotency implemented with FundingIdempotencyRecord.
@@ -32,3 +32,10 @@ Handles payment creation, processing simulation, refund, and stats.
 - python manage.py runserver 0.0.0.0:4004
 - python manage.py run_outbox_processor
 - python manage.py run_kafka_consumer
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+

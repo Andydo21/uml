@@ -37,3 +37,10 @@ Stores post-pitch feedback and investor investment-interest signals.
 
 ## Circuit Breaker Strategy
 - Circuit breaker is implemented at caller side (BFF) for synchronous inter-service HTTP.
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+

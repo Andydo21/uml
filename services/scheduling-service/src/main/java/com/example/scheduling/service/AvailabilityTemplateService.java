@@ -3,8 +3,10 @@ package com.example.scheduling.service;
 import com.example.scheduling.dto.AvailabilityTemplateDto;
 import com.example.scheduling.dto.SagaMeta;
 import com.example.scheduling.model.AvailabilityTemplate;
+import com.example.scheduling.model.PitchSlot;
 import com.example.scheduling.model.SchedulingOutboxEvent;
 import com.example.scheduling.repository.AvailabilityTemplateRepository;
+import com.example.scheduling.repository.PitchSlotRepository;
 import com.example.scheduling.repository.SchedulingOutboxEventRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
@@ -13,6 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +35,7 @@ import java.util.Optional;
 public class AvailabilityTemplateService {
 
     private final AvailabilityTemplateRepository templateRepository;
+    private final PitchSlotRepository pitchSlotRepository;
     private final SchedulingOutboxEventRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
@@ -50,6 +56,7 @@ public class AvailabilityTemplateService {
         AvailabilityTemplate template = fromDto(dto);
         AvailabilityTemplate saved = templateRepository.save(template);
         saveOutboxEvent("availability_template_created", toPayload(saved), sagaMeta);
+        generatePitchSlotsForTemplate(saved, 14);
         return saved;
     }
 
@@ -60,6 +67,7 @@ public class AvailabilityTemplateService {
         applyDto(template, dto, false);
         AvailabilityTemplate saved = templateRepository.save(template);
         saveOutboxEvent("availability_template_updated", toPayload(saved), sagaMeta);
+        generatePitchSlotsForTemplate(saved, 14);
         return saved;
     }
 
@@ -70,6 +78,7 @@ public class AvailabilityTemplateService {
         applyDto(template, dto, true);
         AvailabilityTemplate saved = templateRepository.save(template);
         saveOutboxEvent("availability_template_updated", toPayload(saved), sagaMeta);
+        generatePitchSlotsForTemplate(saved, 14);
         return saved;
     }
 
@@ -136,5 +145,73 @@ public class AvailabilityTemplateService {
         } catch (Exception e) {
             log.error("Failed to save outbox event [{}]: {}", eventType, e.getMessage());
         }
+    }
+
+    private void generatePitchSlotsForTemplate(AvailabilityTemplate template, int horizonDays) {
+        if (!Boolean.TRUE.equals(template.getIsActive())) {
+            return;
+        }
+
+        Integer targetDayOfWeek = normalizeTemplateDayOfWeek(template.getDayOfWeek());
+        if (targetDayOfWeek == null) {
+            log.warn("Skipping slot generation for template {} due to invalid day_of_week={}",
+                    template.getId(), template.getDayOfWeek());
+            return;
+        }
+
+        LocalTime start = template.getStartTime();
+        LocalTime end = template.getEndTime();
+        if (start == null || end == null || !start.isBefore(end)) {
+            log.warn("Skipping slot generation for template {} due to invalid time range {} - {}",
+                    template.getId(), start, end);
+            return;
+        }
+
+        int createdCount = 0;
+        LocalDate today = LocalDate.now();
+        for (int i = 0; i < horizonDays; i++) {
+            LocalDate date = today.plusDays(i);
+            if (date.getDayOfWeek().getValue() != targetDayOfWeek) {
+                continue;
+            }
+
+            LocalDateTime cursor = date.atTime(start.withSecond(0).withNano(0));
+            LocalDateTime rangeEnd = date.atTime(end.withSecond(0).withNano(0));
+            while (cursor.isBefore(rangeEnd)) {
+                LocalDateTime slotEnd = cursor.plusHours(1);
+                if (slotEnd.isAfter(rangeEnd)) {
+                    break;
+                }
+
+                boolean exists = pitchSlotRepository.existsByInvestorIdAndStartTimeAndEndTime(
+                        template.getInvestorId(), cursor, slotEnd);
+                if (!exists) {
+                    PitchSlot slot = new PitchSlot();
+                    slot.setInvestorId(template.getInvestorId());
+                    slot.setStartTime(cursor);
+                    slot.setEndTime(slotEnd);
+                    slot.setStatus(PitchSlot.Status.AVAILABLE);
+                    pitchSlotRepository.save(slot);
+                    createdCount++;
+                }
+                cursor = slotEnd;
+            }
+        }
+
+        if (createdCount > 0) {
+            log.info("Generated {} pitch slots from availability template {}", createdCount, template.getId());
+        }
+    }
+
+    private Integer normalizeTemplateDayOfWeek(Integer dayOfWeek) {
+        if (dayOfWeek == null) return null;
+        if (dayOfWeek >= 1 && dayOfWeek <= 7) {
+            return dayOfWeek;
+        }
+        // Legacy mapping: 0=Monday..6=Sunday
+        if (dayOfWeek >= 0 && dayOfWeek <= 6) {
+            return dayOfWeek + 1;
+        }
+        return null;
     }
 }

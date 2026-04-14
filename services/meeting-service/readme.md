@@ -30,3 +30,10 @@ Maintains meeting records associated with pitch flow.
 
 ## Circuit Breaker Strategy
 - In addition to BFF-level circuit breaker, this service has local breaker in meeting consumer for scheduling-service HTTP lookup.
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+

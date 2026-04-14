@@ -49,3 +49,10 @@ Owns pitch-request and pitch-booking lifecycle.
 - python manage.py runserver 0.0.0.0:4009
 - python manage.py run_outbox_processor
 - python manage.py run_kafka_consumer
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+

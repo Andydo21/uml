@@ -18,6 +18,8 @@
 | Phạm Thành Hùng | B22DCAT139 | Thành viên | Phát triển **Scheduling Service**, triển khai **Kafka Saga, Transactional Outbox, và Idempotency** |
 | Phan An | N/A | Thành viên | Phát triển **Meeting Service**, triển khai **Kafka Saga, Transactional Outbox, và Idempotency** |
 
+Phase 4 update: Team completed implementation alignment, gateway routing updates, and compose orchestration refresh on 2026-04-13.
+
 ---
 
 ## Business Process
@@ -60,6 +62,21 @@ graph LR
 | Web BFF | Client-facing API aggregation | Django REST Framework | 3001 |
 | Admin BFF | Admin API aggregation and moderation actions | Django REST Framework | 3002 |
 | Core Services | Domain logic for user/startup/booking/scheduling/meeting/... | Django + PostgreSQL | 4001-4011 |
+
+### Service Tech Stack Matrix
+
+| Service | Primary Stack | Runtime Port |
+|---------|---------------|--------------|
+| user-service | Python 3.11, Django REST Framework, PostgreSQL | 4001 |
+| startup-service | Python 3.11, Django REST Framework, PostgreSQL | 4002 |
+| funding-service | Python 3.11, Django REST Framework, PostgreSQL | 4004 |
+| resource-service | Python 3.11, Django REST Framework, PostgreSQL | 4005 |
+| matchmaking-service | Python 3.11, Django REST Framework, PostgreSQL | 4006 |
+| notification-service | Python 3.11, Django REST Framework, PostgreSQL, Redis/Channels | 4007 |
+| scheduling-service | Python 3.11, Django REST Framework, PostgreSQL | 4008 |
+| booking-service | Python 3.11, Django REST Framework, PostgreSQL | 4009 |
+| meeting-service | Python 3.11, Django REST Framework, PostgreSQL | 4010 |
+| feedback-service | Python 3.11, Django REST Framework, PostgreSQL | 4011 |
 
 > Full documentation: [docs/architecture.md](docs/architecture.md) · [docs/analysis-and-design.md](docs/analysis-and-design.md)
 

@@ -40,7 +40,7 @@
             }
 
             try {
-                const response = await fetch(`http://${window.location.hostname}:8000/notifications/list/?user_id=${user.id}`);
+                const response = await fetch(`/api/notifications/list/?user_id=${user.id}`);
                 const data = await response.json();
                 
                 document.getElementById('loading').style.display = 'none';
@@ -79,7 +79,7 @@
         async function markAsRead(id, element) {
             if (!element.classList.contains('unread')) return;
             try {
-                await fetch(`http://${window.location.hostname}:8000/notifications/${id}/read/`, { method: 'PUT' });
+                await fetch(`/api/notifications/${id}/read/`, { method: 'PUT' });
                 element.classList.remove('unread');
             } catch (e) {}
         }

@@ -9,6 +9,14 @@ servers:
   - url: http://localhost:3001
     description: Local development
 paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: webBffHealth
+      responses:
+        '200':
+          description: Service healthy
+
   /home:
     get:
       summary: Get home page data
@@ -16,6 +24,89 @@ paths:
       responses:
         '200':
           description: Home page aggregated data
+
+  /startups:
+    get:
+      summary: List startups
+      operationId: listStartups
+      responses:
+        '200':
+          description: Startup list
+  /startups/{startup_id}:
+    get:
+      summary: Get startup detail
+      operationId: getStartupDetail
+      parameters:
+        - name: startup_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Startup detail
+  /startups/{startup_id}/reviews:
+    get:
+      summary: List startup reviews
+      operationId: listStartupReviews
+      parameters:
+        - name: startup_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Startup review list
+    post:
+      summary: Submit startup review
+      operationId: submitStartupReview
+      parameters:
+        - name: startup_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Review submitted
+
+  /feedbacks:
+    get:
+      summary: List feedback items
+      operationId: listFeedbacks
+      responses:
+        '200':
+          description: Feedback list
+  /feedback/submit:
+    post:
+      summary: Submit feedback
+      operationId: submitFeedback
+      responses:
+        '201':
+          description: Feedback submitted
+
+  /orders:
+    get:
+      summary: List funding orders/payments
+      operationId: listOrders
+      responses:
+        '200':
+          description: Funding order list
+
+  /availability-templates:
+    get:
+      summary: List availability templates
+      operationId: listAvailabilityTemplates
+      responses:
+        '200':
+          description: Availability templates
+    post:
+      summary: Create availability template
+      operationId: createAvailabilityTemplate
+      responses:
+        '201':
+          description: Availability template created
 
   # --- Auth ---
   /users/login:
@@ -38,6 +129,13 @@ paths:
     post:
       summary: Submit a pitch request
       operationId: submitPitchRequest
+      responses:
+        '201':
+          description: Pitch request submitted
+  /pitch-requests/add:
+    post:
+      summary: Submit a pitch request (compat alias)
+      operationId: submitPitchRequestCompat
       responses:
         '201':
           description: Pitch request submitted

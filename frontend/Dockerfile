@@ -11,4 +11,7 @@ RUN printf "server {\n  listen 3000;\n  server_name _;\n  root /usr/share/nginx/
 
 EXPOSE 3000
 
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD wget -qO- http://127.0.0.1:3000/index.html > /dev/null || exit 1
+
 CMD ["nginx", "-g", "daemon off;"]
+

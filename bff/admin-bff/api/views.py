@@ -107,12 +107,12 @@ def admin_required(f):
 
 # Microservice URLs
 # Microservice URLs
-USER_SERVICE = config('USER_SERVICE_URL', default='http://localhost:4001')
-STARTUP_SERVICE = config('STARTUP_SERVICE_URL', default='http://localhost:4002')
-SCHEDULING_SERVICE = config('SCHEDULING_SERVICE_URL', default='http://localhost:4008')
-BOOKING_SERVICE = config('BOOKING_SERVICE_URL', default='http://localhost:4009')
-MEETING_SERVICE = config('MEETING_SERVICE_URL', default='http://localhost:4010')
-FEEDBACK_SERVICE = config('FEEDBACK_SERVICE_URL', default='http://localhost:4011')
+USER_SERVICE = config('USER_SERVICE_URL', default='http://user-service:4001')
+STARTUP_SERVICE = config('STARTUP_SERVICE_URL', default='http://startup-service:4002')
+SCHEDULING_SERVICE = config('SCHEDULING_SERVICE_URL', default='http://scheduling-service:4008')
+BOOKING_SERVICE = config('BOOKING_SERVICE_URL', default='http://booking-service:4009')
+MEETING_SERVICE = config('MEETING_SERVICE_URL', default='http://meeting-service:4010')
+FEEDBACK_SERVICE = config('FEEDBACK_SERVICE_URL', default='http://feedback-service:4011')
 
 
 

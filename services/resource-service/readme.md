@@ -39,3 +39,10 @@ Manages event resources and reservation state transitions.
 
 ## Circuit Breaker Strategy
 - Circuit breaker remains caller-side for synchronous inter-service HTTP paths.
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+

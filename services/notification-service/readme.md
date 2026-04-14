@@ -7,6 +7,7 @@ Creates notifications, exposes read/list APIs, and pushes real-time updates via 
 - /api/notifications/...
 
 ## Endpoints
+- GET /api/notifications/health/
 - POST /api/notifications/send/
 - GET /api/notifications/list/?user_id=<id>
 - PUT /api/notifications/{id}/read/
@@ -26,3 +27,10 @@ Creates notifications, exposes read/list APIs, and pushes real-time updates via 
 - python manage.py runserver
 - python manage.py run_outbox_processor
 - python manage.py run_kafka_consumer
+
+## Tech Stack
+- Python 3.11 + Django REST Framework
+- PostgreSQL for persistence
+- Kafka for asynchronous events (where applicable)
+- Redis for caching/realtime where required
+
